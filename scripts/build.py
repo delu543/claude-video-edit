@@ -1,0 +1,1217 @@
+"""Generate the HyperFrames project (index.html + compositions/*) from spec.py."""
+import json, math, os, re, sys, html
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.getcwd()                      # the edit project dir (holds spec.py, src/, hf/)
+sys.path.insert(0, HERE)
+sys.path.insert(0, ROOT)
+from tmap import m, K, VOICE_END
+import spec
+
+HF = os.path.join(ROOT, "hf")
+def style(name):
+    """project override first (styles/<name>), else the skill default; accent recoloured by spec.THEME"""
+    p = os.path.join(ROOT, "styles", name)
+    css = open(p if os.path.exists(p) else os.path.join(HERE, name)).read()
+    acc = (getattr(spec, "THEME", {}) or {}).get("accent")
+    if acc:
+        r, g, b = int(acc[1:3], 16), int(acc[3:5], 16), int(acc[5:7], 16)
+        css = css.replace("#D4FF3A", acc).replace("212,255,58", f"{r},{g},{b}")
+        hx = lambda k: "#%02X%02X%02X" % tuple(round(v + (255 - v) * k) if k > 0 else round(v * (1 + k)) for v in (r, g, b))
+        css = css.replace("#F4FFC4", hx(0.72)).replace("#9DC21A", hx(-0.28))   # light / dark stops of the accent gradients
+    return css
+DUR = round(sum(b - a for a, b in K) - 0.02, 2)
+_m = m
+def m(t): return min(DUR, _m(t))   # a closing card may say t1=9999 ("to the end"); never run past the film
+LIME, RED, INK, PAPER = "#D4FF3A", "#FF5A3C", "#0B0C0F", "#F5F3EE"
+LIME = (getattr(spec, "THEME", {}) or {}).get("accent") or LIME   # JS-driven highlights follow the theme accent too
+
+def r2(x): return round(x, 3)
+
+# ---------------------------------------------------------------- modes / camera
+TR = 0.62  # mode transition length (edited s)
+AV_CY, AV_R = 382, 196  # top-centre avatar (AVATAR) circle centre y / radius
+# circular speaker masks: mode -> (centre x, centre y, radius). Full-frame graphics everywhere else.
+CIRCLES = {
+    "AVATAR": (540, AV_CY, AV_R),     # top centre, big: diagrams below it
+    "PIP_BL": (182, 1430, 140),       # bottom-left corner: content gets the whole 250..1166 band
+    "PIP_BR": (898, 1430, 140),       # bottom-right (under the app's like/comment rail: use sparingly)
+    "PIP_TL": (186, 408, 140),        # top-left corner: content below it
+    "PIP_TR": (894, 408, 140),        # top-right corner
+}
+LEGACY = {"SPLIT": "PIP_BL"}          # user 2026-11-03: never split the frame top/bottom
+def is_circle(md): return md in CIRCLES
+# GFX = no speaker at all (title cards, real-footage montage): hard cut in and out
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led")   # benchmark 2026-11: plain captions, music-led sound
+STYLE.update(getattr(spec, "STYLE", {}))
+MODES = [(m(x[0]), LEGACY.get(x[1], x[1])) for x in spec.MODES]
+TRANS = {round(m(x[0]), 3): x[2] for x in spec.MODES if len(x) > 2}   # per-switch transition style, when given
+
+def mode_at(t):
+    cur = MODES[0][1]
+    for s, md in MODES:
+        if t >= s - 1e-6: cur = md
+    return cur
+
+face = json.load(open(os.path.join(ROOT, "src/face.json")))
+FT = [f["t"] for f in face]
+def smooth(key, scale, win=4):
+    v = [f[key] * scale for f in face]
+    out = []
+    for i in range(len(v)):
+        a, b = max(0, i - win), min(len(v), i + win + 1)
+        out.append(sum(v[a:b]) / (b - a))
+    return out
+FX, FY, FHt = smooth("cx", 1080), smooth("cy", 1920), smooth("h", 1920, 10)
+def fh_at(t):
+    i = min(range(len(FT)), key=lambda j: abs(FT[j] - t)) if False else None
+    lo, hi = 0, len(FT) - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if FT[mid] <= t: lo = mid
+        else: hi = mid
+    return FHt[lo]
+def face_at(t):
+    if t <= FT[0]: return FX[0], FY[0]
+    if t >= FT[-1]: return FX[-1], FY[-1]
+    lo, hi = 0, len(FT) - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if FT[mid] <= t: lo = mid
+        else: hi = mid
+    u = (t - FT[lo]) / (FT[hi] - FT[lo])
+    return FX[lo] + (FX[hi] - FX[lo]) * u, FY[lo] + (FY[hi] - FY[lo]) * u
+
+# cut points on the edited timeline
+CUTS, acc = [], 0
+for a, b in K:
+    acc += b - a
+    CUTS.append(acc)
+CUTS = CUTS[:-1]
+
+PUNCH = [(m(a), s, (m(e) if e else None)) for a, s, e in spec.PUNCH]
+
+DRIFT, DRIFT_T = 0.022, 7.0   # slow push-in: +2.2% over 7 s, reset on every reframe
+
+def full_scale(t):
+    for a, s, e in PUNCH:
+        if a <= t < (e if e else a + 0.01):
+            return s * (1 + DRIFT * min(1, (t - a) / DRIFT_T))
+    # alternate reframe on jump cuts inside FULL stretches (hides the jump)
+    seg_start = max([s for s, md in MODES if s <= t] or [0])
+    seg_start = max([seg_start] + [e for a, s_, e in PUNCH if e and e <= t])
+    k, last = 0, seg_start
+    for c in CUTS:
+        if c <= seg_start or c > t: continue
+        if c - last >= 2.4:
+            k += 1; last = c
+    base = 1.0 if k % 2 == 0 else 1.065
+    return base * (1 + DRIFT * min(1, (t - last) / DRIFT_T))
+
+def pose(md, t):
+    fx, fy = face_at(t)
+    if md == "FULL":
+        s = full_scale(t)
+        return dict(s=s, tx=fx, ty=fy, clip=(0, 0, 0, 0, 0))
+    if md == "GFX":
+        return dict(s=1.0, tx=fx, ty=fy, clip=(960, 540, 960, 540, 0))
+    # whole head (hair included) in the circle: head centre sits ~0.22 face-heights above the face centre
+    cx, cy, r = CIRCLES[md]
+    s = 0.42 * r / 196
+    return dict(s=s, tx=cx, ty=cy + 0.22 * fh_at(t) * s, clip=(cy - r, 1080 - cx - r, 1920 - cy - r, cx - r, r))
+
+def ease_io(u): return 4 * u ** 3 if u < .5 else 1 - (-2 * u + 2) ** 3 / 2
+
+def cam_at(t):
+    md = mode_at(t)
+    p = pose(md, t)
+    for s, md2 in MODES[1:]:
+        if s <= t < s + TR:
+            prev = mode_at(s - 0.01)
+            if "GFX" in (prev, md2):          # hard cut: no glide into / out of a speaker-less shot
+                continue
+            a, b = pose(prev, t), pose(md2, t)
+            u = ease_io((t - s) / TR)
+            p = dict(s=a["s"] + (b["s"] - a["s"]) * u, tx=a["tx"] + (b["tx"] - a["tx"]) * u,
+                     ty=a["ty"] + (b["ty"] - a["ty"]) * u, clip=b["clip"])
+    fx, fy = face_at(t)
+    s = p["s"]
+    x, y = p["tx"] - s * fx, p["ty"] - s * fy
+    if not any(s0 <= t < s0 + TR for s0, _ in MODES[1:]):
+        top, right, bottom, left, _ = p["clip"]
+        x = min(left, max(1080 - right - 1080 * s, x)); y = min(top, max(1920 - bottom - 1920 * s, y))
+    return x, y, s
+
+def cam_keys():
+    keys, t, step = [], 0.0, 0.25
+    events = sorted(set([r2(c) for c in CUTS] + [r2(a) for a, _, _ in PUNCH] + [r2(e) for _, _, e in PUNCH if e]))
+    while t < DUR:
+        in_tr = any(s <= t < s + TR for s, _ in MODES[1:])
+        nxt = t + (1 / 15 if in_tr else step)
+        for ev in events:
+            if t < ev < nxt: nxt = ev
+        for s, _ in MODES[1:]:
+            if t < s < nxt: nxt = s
+        keys.append(t); t = max(r2(nxt), r2(t + 0.01))
+    out, prev_s = [], None
+    for t in keys:
+        x, y, s = cam_at(t)
+        hard = any(abs(t - a) < 1e-3 and ("GFX" in (md_, mode_at(a - 0.01))) for a, md_ in MODES[1:])
+        jump = hard or (prev_s is not None and abs(s - prev_s) > 0.03 and not any(a <= t < a + TR for a, _ in MODES[1:]))
+        out.append([r2(t), round(x, 1), round(y, 1), round(s, 4), 1 if jump else 0])
+        prev_s = s
+    return out
+
+# ---------------------------------------------------------------- rich text
+def rich(s):
+    s = html.escape(s)
+    s = re.sub(r"\[(.+?)\]", r'<em class="l">\1</em>', s)
+    s = re.sub(r"\{(.+?)\}", r'<em class="r">\1</em>', s)
+    return s
+
+def rich_chars(s):
+    """rich text where every glyph is its own span (for staggered reveals)."""
+    out, cls = [], ""
+    for ch in s:
+        if ch == "[": cls = " l"; continue
+        if ch == "{": cls = " r"; continue
+        if ch in "]}": cls = ""; continue
+        out.append(f'<span class="c{cls}">{"&nbsp;" if ch == " " else html.escape(ch)}</span>')
+    return "".join(out)
+
+# ---------------------------------------------------------------- SFX
+SFX = []
+def sfx(t, name, vol, lead=0.0):
+    SFX.append((max(0, r2(t - lead)), name, vol))
+WHOOSH = ["whoosh", "swipe-digital", "whoosh"]
+for i, (s, md) in enumerate(MODES[1:]):
+    w = WHOOSH[i % 3]
+    if STYLE["sfx"] == "dense":
+        sfx(s, w, 2.6 if w == "swipe-digital" else 0.32, 0.06)
+        sfx(s + 0.02, "glitch-3", 0.10, 0.2)
+    elif md != "GFX":                      # music-led: one soft air move per layout change, none on hard cuts
+        sfx(s, w, 1.6 if w == "swipe-digital" else 0.2, 0.06)
+
+# ---------------------------------------------------------------- zones
+def zone_style(md, w=900):
+    left = (1080 - w) // 2
+    if md == "FULL": return f"left:{left}px;width:{w}px;bottom:{1920-1226}px;"
+    if md in ("PIP_BL", "PIP_BR"): return f"left:{left}px;width:{w}px;top:300px;"
+    if md in ("PIP_TL", "PIP_TR"): return f"left:{left}px;width:{w}px;top:600px;"
+    return f"left:{left}px;width:{w}px;top:{AV_CY+AV_R+44}px;"
+
+# ---------------------------------------------------------------- card builders
+class Comp:
+    def __init__(self, cid, start, end):
+        self.id, self.start, self.end = cid, start, end
+        self.html, self.js, self.n = [], [], 0
+    def uid(self, p):
+        self.n += 1
+        return f"{self.id}-{p}{self.n}"
+    def L(self, t): return r2(t - self.start)
+
+ENTERS = {
+    "rise":  "{opacity:0,y:46,scale:.965,filter:'blur(12px)'},{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.7,ease:'expo.out'}",
+    "wipe":  "{opacity:0,x:-40,clipPath:'inset(0% 100% 0% 0%)'},{opacity:1,x:0,clipPath:'inset(0% 0% 0% 0%)',duration:.75,ease:'expo.out'}",
+    "pop":   "{opacity:0,scale:.82,filter:'blur(6px)'},{opacity:1,scale:1,filter:'blur(0px)',duration:.55,ease:'back.out(1.7)'}",
+    "slide": "{opacity:0,x:120,rotationY:-18,transformPerspective:1400},{opacity:1,x:0,rotationY:0,duration:.8,ease:'expo.out'}",
+    "drop":  "{opacity:0,y:-60,filter:'blur(10px)'},{opacity:1,y:0,filter:'blur(0px)',duration:.65,ease:'power3.out'}",
+}
+ENTER_ORDER = ["rise", "wipe", "pop", "slide", "rise", "drop", "wipe"]
+_enter_i = [0]; _last_enter = [None]
+def pick_enter(card):
+    """variety by default (user 2026-11-03: never one fixed treatment); card['enter'] pins one"""
+    want = (card or {}).get("enter") if isinstance(card, dict) else None
+    if want in ENTERS:
+        _last_enter[0] = want; return ENTERS[want]
+    while True:
+        k = ENTER_ORDER[_enter_i[0] % len(ENTER_ORDER)]; _enter_i[0] += 1
+        if k != _last_enter[0]: break
+    _last_enter[0] = k
+    return ENTERS[k]
+ENTER = ENTERS["rise"]
+EXIT = "{opacity:0,scale:.93,filter:'blur(12px)',duration:.4,ease:'power2.in'}"   # recede into depth, not slide away
+
+def wrap_card(c, card, a, b, inner, glass=True, md=None, w=900, extra_cls=""):
+    """timed .clip wrapper + transformed inner card."""
+    cid = c.uid("k")
+    md = md or mode_at(a + 0.01)
+    gcls = ("glass" if glass else "bare") + (" fz" if md == "FULL" else "") + (" az" if md in ("AVATAR", "PIP_TL", "PIP_TR") else "") + (" pz" if md in ("PIP_BL", "PIP_BR") else "")
+    c.html.append(f'<div id="{cid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="{2 + c.n % 3}"><div class="zone z-{md}">'
+                  f'<div id="{cid}-in" class="card {gcls} {extra_cls}" style="width:{w}px">'
+                  + (f'<i class="tk tl"></i><i class="tk tr"></i><i class="tk bl"></i><i class="tk br"></i><i id="{cid}-scan" class="scan"></i>' if glass else "")
+                  + inner + "</div></div></div>")
+    la = c.L(a); lb = c.L(b)
+    c.js.append(f"tl.fromTo('#{cid}-in',{pick_enter(card)},{la});")
+    if glass and "<div class=\"lb\">" in inner:
+        c.js.append(f"tl.fromTo('#{cid}-in > .lb',{{opacity:0,x:-14}},{{opacity:1,x:0,duration:.45,ease:'expo.out'}},{la+0.12});")
+    if glass:
+        c.js.append(f"tl.fromTo('#{cid}-scan',{{yPercent:0,opacity:.9}},{{yPercent:2400,opacity:0,duration:.75,ease:'power2.inOut'}},{la+0.05});")
+    if lb - la > 2.2:   # keep the card alive: slow push while it holds
+        c.js.append(f"tl.to('#{cid}-in',{{scale:1.022,duration:{r2(lb - la - 1.15)},ease:'sine.inOut'}},{r2(la+0.72)});")
+    c.js.append(f"tl.to('#{cid}-in',{EXIT},{r2(lb-0.42)});")
+    if STYLE["sfx"] == "dense":
+        sfx(a, "click-soft", 0.5)
+    return cid
+
+def row_in(c, rid, t, kind="wipe"):
+    lt = c.L(t)
+    if kind == "wipe":
+        c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,x:-18,clipPath:'inset(0% 100% 0% 0%)'}},{{opacity:1,x:0,clipPath:'inset(0% 0% 0% 0%)',duration:.6,ease:'expo.out'}},{lt});")
+    elif kind == "chars":
+        c.js.append(f"tl.fromTo('#{rid} .c',{{opacity:0,yPercent:55,filter:'blur(8px)'}},{{opacity:1,yPercent:0,filter:'blur(0px)',duration:.5,ease:'expo.out',stagger:.028}},{lt});")
+    elif kind == "stamp":
+        c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,scale:1.7,rotation:-6}},{{opacity:1,scale:1,rotation:-6,duration:.32,ease:'power4.out'}},{lt});")
+        sfx(t, "impact-bass-1", 0.22)
+
+def build_board(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    rows = []
+    for r in cd["rows"]:
+        rid = c.uid("r")
+        if "kv" in r:
+            k, v = r["kv"]
+            rows.append(f'<div id="{rid}" class="row kv"><span class="k">{html.escape(k)}</span><span class="v">{rich(v)}</span></div>')
+            row_in(c, rid, m(r["t"]))
+        elif "checks" in r:
+            items = []
+            for t, s_ in r["checks"]:
+                iid = c.uid("ck")
+                items.append(f'<span id="{iid}" class="ckc"><b>✓</b>{html.escape(s_)}</span>')
+                c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,scale:.6}},{{opacity:1,scale:1,duration:.35,ease:'back.out(2.2)'}},{c.L(m(t))});")
+                sfx(m(t), "pop", 0.3)
+            rows.append(f'<div class="row cks">{"".join(items)}</div>')
+        elif "check" in r:
+            rows.append(f'<div id="{rid}" class="row ck"><b>✓</b><span>{html.escape(r["check"])}</span></div>')
+            row_in(c, rid, m(r["t"])); sfx(m(r["t"]), "pop", 0.3)
+        elif "stamp" in r:
+            rows.append(f'<div class="row stw"><div id="{rid}" class="stamp">{rich(r["stamp"])}</div></div>')
+            row_in(c, rid, m(r["t"]), "stamp")
+        elif "big" in r:
+            rows.append(f'<div id="{rid}" class="row big">{rich_chars(r["big"])}</div>')
+            row_in(c, rid, m(r["t"]), "chars"); sfx(m(r["t"]), "ping", 0.35)
+        else:
+            sk = ""
+            if "strike" in r:
+                sid = c.uid("s"); sk = f'<i id="{sid}" class="strike"></i>'
+                c.js.append(f"tl.fromTo('#{sid}',{{scaleX:0}},{{scaleX:1,duration:.45,ease:'power3.inOut'}},{c.L(m(r['strike']))});")
+                sfx(m(r["strike"]), "error", 0.12)
+            rows.append(f'<div id="{rid}" class="row tx"><span class="sw">{rich(r["text"])}{sk}</span></div>')
+            row_in(c, rid, m(r["t"]))
+    inner = f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label",""))}</div>' + "".join(rows)
+    wrap_card(c, cd, a, b, inner)
+
+def build_hook(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    rows = []
+    for r in cd["rows"]:
+        rid = c.uid("h")
+        if "stamp" in r:
+            rows.append(f'<div class="row stw"><div id="{rid}" class="stamp lime">{rich(r["stamp"])}</div></div>')
+            row_in(c, rid, m(r["t"]), "stamp")
+        else:
+            rows.append(f'<div id="{rid}" class="hookline">{rich_chars(r["text"])}</div>')
+            row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.18, 0.05)
+    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook")
+
+_np = os.path.join(HF, "assets/news/news.json")
+NEWS = json.load(open(_np)) if os.path.exists(_np) else {}
+def build_news(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    n = NEWS[cd["id"]]
+    W = 880
+    H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(mode_at(a + 0.01), 400)   # screenshot window per layout
+    k = W / n["w"]   # css px of capture -> card px
+    img_h = n["h"] * k
+    cid = c.uid("n")
+    marks, js_after = [], []
+    pans = []
+    for i, ht in enumerate(cd["hl"]):
+        if i >= len(n["hl"]): break
+        rects = n["hl"][i]["rects"]
+        if not rects: continue
+        top = min(q["y"] for q in rects) * k
+        pan = max(0, min(img_h - H, top - H * 0.42))
+        pans.append((m(ht), pan))
+        for j, q in enumerate(rects):
+            mid = c.uid("m")
+            marks.append(f'<i id="{mid}" class="mark" style="left:{q["x"]*k-4:.0f}px;top:{q["y"]*k-3:.0f}px;width:{q["w"]*k+8:.0f}px;height:{q["h"]*k+6:.0f}px"></i>')
+            js_after.append(f"tl.fromTo('#{mid}',{{scaleX:0}},{{scaleX:1,duration:.38,ease:'power2.inOut'}},{c.L(m(ht)+0.75+j*0.36)});")
+        sfx(m(ht) + 0.75, "key-press", 1.8)
+    src = html.escape(n["source"]); date = html.escape(n["date"])
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>'
+             f'<div class="nw"><div class="nchrome"><span class="nsrc">{src}</span><span class="ndate">{date}</span><span class="ntag">原文截图</span></div>'
+             f'<div class="nbody" style="height:{H}px"><div id="{cid}-pan" class="npan">'
+             f'<img src="assets/news/{cd["id"]}.png" style="width:{W}px;height:{img_h:.0f}px" alt="">{"".join(marks)}</div>'
+             f'<i class="nfade"></i></div></div>')
+    kid = wrap_card(c, cd, a, b, inner, w=940)
+    c.js.append(f"tl.fromTo('#{kid}-in',{{rotationX:22,transformPerspective:1400}},{{rotationX:0,duration:.9,ease:'expo.out'}},{c.L(a)});")
+    c.js.append(f"tl.fromTo('#{cid}-pan',{{y:0}},{{y:0,duration:.01}},{c.L(a)});")
+    for t, pan in pans:
+        c.js.append(f"tl.to('#{cid}-pan',{{y:{-pan:.0f},duration:.85,ease:'power3.inOut'}},{c.L(t)});")
+    if not pans:  # slow drift so a long hold stays alive
+        c.js.append(f"tl.to('#{cid}-pan',{{y:{-min(36, max(0, img_h - H)):.0f},duration:{r2(b-a-1.2)},ease:'sine.inOut'}},{c.L(a)+0.8});")
+    c.js.extend(js_after)
+    sfx(a + 0.05, "shutter", 0.45)
+
+def fmt_js(): return "n=>Math.round(n).toLocaleString('en-US')"
+
+def build_stat(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    nid, bid = c.uid("num"), c.uid("bars")
+    bars = cd["bars"]
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}' + (f'<span class="tagr">{html.escape(cd["tag"])}</span>' if cd.get("tag") else "") + '</div>'
+             f'<div class="stat"><span id="{nid}" class="sn">0</span><span class="su">{html.escape(cd["suf"])}</span></div>'
+             f'<div id="{bid}" class="cmp"><div class="cmpl">{html.escape(bars["label"])}</div>'
+             f'<div class="cbar"><i class="cb3" style="width:13%"></i><i class="cb3 b2" style="width:8%"></i><i class="cb3 b3" style="width:5.3%"></i><b class="cbx">爱优腾</b></div>'
+             f'<div class="cbar hot"><i id="{bid}-hot" class="cbh"></i><b class="cbx l">{html.escape(bars["mult"])}</b></div></div>')
+    wrap_card(c, cd, a, b, inner)
+    lt = c.L(m(cd["t_num"]))
+    c.js.append(f"(()=>{{const o={{v:0}},el=document.getElementById('{nid}');tl.fromTo(o,{{v:0}},{{v:{cd['num']},duration:1.3,ease:'expo.out',onUpdate:()=>{{el.textContent=Math.round(o.v).toLocaleString('en-US')}}}},{lt});}})();")
+    sfx(m(cd["t_num"]) + 1.0, "ping", 0.4)
+    bt = c.L(m(bars["t"]))
+    c.js.append(f"tl.fromTo('#{bid}',{{opacity:0,y:20}},{{opacity:1,y:0,duration:.5,ease:'expo.out'}},{bt});")
+    c.js.append(f"tl.fromTo('#{bid} .cb3',{{scaleX:0}},{{scaleX:1,duration:.5,ease:'expo.out',stagger:.08}},{bt+0.1});")
+    c.js.append(f"tl.fromTo('#{bid}-hot',{{scaleX:0}},{{scaleX:1,duration:1.1,ease:'expo.inOut'}},{bt+0.6});")
+    sfx(m(bars["t"]) + 1.6, "pop", 0.35)
+
+def build_stat2(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    ida, idb, ba, bb = c.uid("a"), c.uid("b"), c.uid("ba"), c.uid("bb")
+    (la, va, ta), (lb_, vb, tb) = cd["a"], cd["b"]
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>'
+             '<div class="vb">'
+             f'<div class="vbc"><div id="{ida}" class="vbv">{va}</div><div class="vbt"><i id="{ba}" class="vbb g"></i></div><div class="vbl">{la}</div></div>'
+             f'<div class="vbc"><div id="{idb}" class="vbv r">{vb}</div><div class="vbt"><i id="{bb}" class="vbb r" style="height:22%"></i></div><div class="vbl">{lb_}</div></div>'
+             '<div class="vbn">示意 · 非等比</div></div>')
+    wrap_card(c, cd, a, b, inner)
+    c.js.append(f"tl.fromTo('#{ba}',{{scaleY:0}},{{scaleY:1,duration:1.4,ease:'expo.out'}},{c.L(a)+0.35});")
+    c.js.append(f"tl.fromTo('#{ida}',{{opacity:0,y:20}},{{opacity:1,y:0,duration:.5,ease:'expo.out'}},{c.L(m(ta))+0.3});")
+    c.js.append(f"tl.fromTo('#{bb}',{{scaleY:0}},{{scaleY:1,duration:.7,ease:'expo.out'}},{c.L(m(tb))});")
+    c.js.append(f"tl.fromTo('#{idb}',{{opacity:0,y:20}},{{opacity:1,y:0,duration:.5,ease:'expo.out'}},{c.L(m(tb))+0.2});")
+    c.js.append(f"tl.to('#{ba}',{{opacity:.45,duration:.5}},{c.L(m(tb))});")
+    sfx(m(ta), "ping", 0.35); sfx(m(tb), "impact-bass-1", 0.2)
+
+PILL_TOP = {"PIP_BL": 1010, "PIP_BR": 1010, "PIP_TL": 1080, "PIP_TR": 1080, "AVATAR": 1080, "FULL": 1060, "GFX": 1060}
+
+def build_pill(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    pid = c.uid("p")
+    c.html.append(f'<div id="{pid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="5">'
+                  f'<div id="{pid}-in" class="pillx" style="top:{PILL_TOP[mode_at(a + 0.01)]}px">{rich(cd["text"])}</div></div>')
+    t = c.L(m(cd["t_in"]))
+    c.js.append(f"tl.fromTo('#{pid}-in',{{opacity:0,scale:1.5,rotation:-4}},{{opacity:1,scale:1,rotation:-4,duration:.35,ease:'power4.out'}},{t});")
+    c.js.append(f"tl.to('#{pid}-in',{{opacity:0,duration:.25}},{c.L(b)-0.28});")
+    sfx(m(cd["t_in"]), "impact-bass-1", 0.2)
+
+def build_pill2(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    pid = c.uid("p")
+    items = []
+    for t, k, v in cd["items"]:
+        iid = c.uid("pi")
+        items.append(f'<div id="{iid}" class="p2"><span class="k">{k}</span><span class="v">{rich(v)}</span></div>')
+        c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,x:60}},{{opacity:1,x:0,duration:.55,ease:'expo.out'}},{c.L(m(t))});")
+        sfx(m(t), "ping", 0.35)
+    c.html.append(f'<div id="{pid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="5"><div id="{pid}-in" class="p2w" style="top:{PILL_TOP[mode_at(a + 0.01)] - 70}px">{"".join(items)}</div></div>')
+    c.js.append(f"tl.to('#{pid}-in',{{opacity:0,duration:.25}},{c.L(b)-0.28});")
+
+def build_question(c, cd, size=150):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    qid = c.uid("q")
+    txt = rich_chars(cd["text"])
+    glyphs = len(re.sub(r"[\[\]{}]", "", cd["text"]))
+    fs = min(size, int(960 / max(1, glyphs)))          # one line, never wraps the question mark
+    st = f' style="font-size:{fs}px"'
+    c.html.append(f'<div id="{qid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="5">'
+                  f'<div class="qwrap"><div id="{qid}-r" class="q qr"{st}>{txt}</div><div id="{qid}-c" class="q qc"{st}>{txt}</div><div id="{qid}-m" class="q"{st}>{txt}</div></div></div>')
+    la = c.L(a)
+    c.js.append(f"tl.fromTo('#{qid}-m .c',{{opacity:0,scale:1.6}},{{opacity:1,scale:1,duration:.3,ease:'power4.out',stagger:.04}},{la});")
+    c.js.append(f"tl.fromTo('#{qid}-r',{{opacity:0,x:0}},{{keyframes:[{{opacity:.85,x:-14,duration:.05}},{{x:9,duration:.05}},{{x:-5,duration:.05}},{{opacity:0,x:0,duration:.12}}]}},{la+0.2});")
+    c.js.append(f"tl.fromTo('#{qid}-c',{{opacity:0,x:0}},{{keyframes:[{{opacity:.85,x:14,duration:.05}},{{x:-9,duration:.05}},{{x:5,duration:.05}},{{opacity:0,x:0,duration:.12}}]}},{la+0.2});")
+    c.js.append(f"tl.to('#{qid}-m',{{opacity:0,filter:'blur(10px)',duration:.25}},{c.L(b)-0.27});")
+    sfx(a + 0.2, "glitch-1", 0.22, 0.09)
+
+def build_question2(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    rows = []
+    t, s = cd["lead"]
+    rid = c.uid("ql"); rows.append(f'<div id="{rid}" class="lead">{html.escape(s)}</div>'); row_in(c, rid, m(t))
+    for t, s in cd["q"]:
+        rid = c.uid("qq"); rows.append(f'<div id="{rid}" class="hookline q2">{rich_chars(s)}</div>'); row_in(c, rid, m(t), "chars")
+        sfx(m(t), "ping", 0.3)
+    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook")
+
+def build_chapter(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    cid = c.uid("ch")
+    md = mode_at(a + 0.01)
+    c.html.append(f'<div id="{cid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="5">'
+                  f'<div id="{cid}-in" class="chap" style="{zone_style(md, 900)}"><div class="chn">CHAPTER {cd["num"]}</div>'
+                  f'<div id="{cid}-l" class="chl"></div><div class="cht">{rich_chars(cd["title"])}</div></div></div>')
+    la = c.L(a)
+    c.js.append(f"tl.fromTo('#{cid}-in .chn',{{opacity:0,x:-30}},{{opacity:1,x:0,duration:.5,ease:'expo.out'}},{la});")
+    c.js.append(f"tl.fromTo('#{cid}-l',{{scaleX:0}},{{scaleX:1,duration:.7,ease:'expo.inOut'}},{la+0.1});")
+    c.js.append(f"tl.fromTo('#{cid}-in .c',{{opacity:0,yPercent:60}},{{opacity:1,yPercent:0,duration:.5,ease:'expo.out',stagger:.035}},{la+0.25});")
+    c.js.append(f"tl.to('#{cid}-in',{EXIT},{c.L(b)-0.34});")
+    sfx(a, "whoosh", 0.25, 0.05)
+
+def build_swap(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    r1, r2_, f1, f2 = c.uid("w"), c.uid("w"), c.uid("f"), c.uid("f")
+    rows = cd.get("rows", [(136.8, "去年", "选角", "演员", "追着问档期"), (143.68, "今年", "演员", "项目方", "追着要项目")])
+    (ta, ya, wa1, wa2, na), (tb, yb, wb1, wb2, nb) = rows
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label", "WHO CHASES WHOM"))}</div>'
+             f'<div id="{r1}" class="sw2"><span class="yr">{ya}</span><span class="who">{wa1}</span><span id="{f1}" class="flow"><i></i></span><span class="who">{wa2}</span><span class="why">{na}</span></div>'
+             f'<div id="{r2_}" class="sw2"><span class="yr l">{yb}</span><span class="who">{wb1}</span><span id="{f2}" class="flow l"><i></i></span><span class="who">{wb2}</span><span class="why l">{nb}</span></div>')
+    wrap_card(c, cd, a, b, inner)
+    for rid, fid, t in ((r1, f1, ta), (r2_, f2, tb)):
+        row_in(c, rid, m(t))
+        c.js.append(f"tl.fromTo('#{fid} i',{{xPercent:-120}},{{xPercent:260,duration:1.1,ease:'power2.inOut',repeat:2}},{c.L(m(t))+0.3});")
+        sfx(m(t), "pop", 0.3)
+
+def build_trend(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    rows = []
+    for r in cd["rows"]:
+        rid, pid = c.uid("t"), c.uid("pl")
+        up = r["dir"] == "up"
+        pts = "0,70 60,52 120,58 180,34 240,22 300,6" if up else "0,8 60,14 120,10 180,38 240,52 300,72"
+        col = LIME if up else RED
+        rows.append(f'<div id="{rid}" class="trow"><span class="tn">{html.escape(r["name"])}</span>'
+                    f'<svg class="spark" viewBox="0 0 300 80" width="300" height="80"><polyline id="{pid}" points="{pts}" fill="none" stroke="{col}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="420" stroke-dashoffset="420"/></svg>'
+                    f'<span class="tv">{rich(r["note"])}</span></div>')
+        row_in(c, rid, m(r["t"]))
+        c.js.append(f"tl.fromTo('#{pid}',{{strokeDashoffset:420}},{{strokeDashoffset:0,duration:1.1,ease:'power2.inOut'}},{c.L(m(r['t']))+0.2});")
+        sfx(m(r["t"]), "ping" if up else "error", 0.25 if up else 0.12)
+    inner = f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>' + "".join(rows)
+    wrap_card(c, cd, a, b, inner)
+
+def build_dumbbell(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    did = c.uid("db")
+    v = cd["variant"]
+    md = mode_at(a + 0.01)
+    parts = [f'<div id="{did}-bar" class="dbar"></div>',
+             f'<div id="{did}-L" class="dw L"><span>{html.escape(cd["left_label"])}</span></div>',
+             f'<div id="{did}-R" class="dw R"><span>{html.escape(cd["right_label"])}</span></div>',
+             f'<div id="{did}-mid" class="dmid">{html.escape(cd["mid_label"])}</div>']
+    js = []
+    T = lambda t: c.L(m(t))
+    tb = T(cd["t_build"])
+    js.append(f"tl.fromTo('#{did}-bar',{{scaleX:0}},{{scaleX:1,duration:.8,ease:'expo.inOut'}},{tb});")
+    js.append(f"tl.fromTo(['#{did}-L','#{did}-R'],{{scale:0,opacity:0}},{{scale:1,opacity:1,duration:.6,ease:'back.out(1.6)',stagger:.12}},{tb+0.45});")
+    sfx(m(cd["t_build"]) + 0.45, "pop", 0.35)
+    def items(lst, side):
+        out = []
+        for t, s in lst:
+            iid = c.uid("di")
+            out.append(f'<div id="{iid}" class="dit">{html.escape(s)}</div>')
+            js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:16}},{{opacity:1,y:0,duration:.45,ease:'expo.out'}},{T(t)});")
+            sfx(m(t), "click-soft", 0.6)
+        return f'<div class="dlist {side}">{"".join(out)}</div>'
+    if v in ("intro", "choose"):
+        parts.append(items(cd.get("left_items", []), "L"))
+        parts.append(items(cd.get("right_items", []), "R"))
+    if v == "intro":
+        js.append(f"tl.to(['#{did}-L','#{did}-R'],{{scale:1.16,duration:.9,ease:'power3.inOut'}},{T(cd['grow_t'])});")
+        js.append(f"tl.to('#{did}-bar',{{scaleY:.28,backgroundColor:'{RED}',duration:.9,ease:'power3.inOut'}},{T(cd['thin_t'])});")
+        js.append(f"tl.fromTo('#{did}-mid',{{opacity:0,y:-10}},{{opacity:1,y:0,duration:.5,ease:'expo.out'}},{T(cd['thin_t'])+0.4});")
+        sfx(m(cd["grow_t"]), "impact-bass-2", 0.16); sfx(m(cd["thin_t"]) + 0.3, "error", 0.12)
+    if v == "squeeze":
+        js.append(f"tl.to('#{did}-bar',{{backgroundColor:'{RED}',duration:.5}},{T(cd['tags'][0][0])});")
+        tags = []
+        for t, s in cd["tags"]:
+            iid = c.uid("tg")
+            tags.append(f'<span id="{iid}" class="dtag">{html.escape(s)}</span>')
+            js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:-18,scale:.8}},{{opacity:1,y:0,scale:1,duration:.4,ease:'back.out(2)'}},{T(t)});")
+            sfx(m(t), "pop", 0.3)
+        parts.append(f'<div class="dtags">{"".join(tags)}</div>')
+        js.append(f"tl.fromTo('#{did}-mid',{{opacity:0}},{{opacity:1,duration:.4}},{T(cd['tags'][0][0])});")
+        for side, (t, s) in (("L", cd["left_push"]), ("R", cd["right_push"])):
+            iid = c.uid("pu")
+            parts.append(f'<div id="{iid}" class="dpush {side}"><b>{"→" if side=="L" else "←"}</b>{html.escape(s)}</div>')
+            js.append(f"tl.fromTo('#{iid}',{{opacity:0,x:{-80 if side=='L' else 80}}},{{opacity:1,x:0,duration:.7,ease:'expo.out'}},{T(t)});")
+            sfx(m(t), "whoosh", 0.22, 0.05)
+        js.append(f"tl.to('#{did}-bar',{{scaleX:.55,duration:2.4,ease:'power2.inOut'}},{T(cd['right_push'][0])});")
+    if v == "choose":
+        js.append(f"tl.fromTo(['#{did}-L span','#{did}-R span'],{{opacity:.5}},{{opacity:1,duration:.3}},{T(cd['left_t'])});")
+        ok = c.uid("ok")
+        okt = cd.get("ok_text", "✓ 都是好方向")
+        parts.append(f'<div id="{ok}" class="dok"><span>{okt}</span><span>{okt}</span></div>')
+        js.append(f"tl.fromTo('#{ok} span',{{opacity:0,scale:.7}},{{opacity:1,scale:1,duration:.4,ease:'back.out(2)',stagger:.12}},{T(cd['ok_t'])});")
+        js.append(f"tl.to('#{did}-bar',{{backgroundColor:'{RED}',scaleY:.5,duration:.6}},{T(cd['mid_t'])});")
+        js.append(f"tl.fromTo('#{did}-mid',{{opacity:0,y:-10}},{{opacity:1,y:0,duration:.5,ease:'expo.out'}},{T(cd['mid_t'])});")
+        sfx(m(cd["ok_t"]), "pop", 0.3); sfx(m(cd["mid_t"]), "impact-bass-1", 0.18)
+    head = cd.get("label") or {"intro": "MARKET SHAPE · 哑铃结构", "squeeze": "被挤压的中间层", "choose": "你更靠近哪一头？"}[v]
+    inner = f'<div class="lb"><i class="dot"></i>{head}</div><div id="{did}" class="db {v}">' + "".join(parts) + "</div>"
+    wrap_card(c, cd, a, b, inner, w=960)
+    c.js.extend(js)
+
+def build_ledger(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    T = lambda t: c.L(m(t))
+    up, dn, book, sk, tr = c.uid("u"), c.uid("d"), c.uid("bk"), c.uid("sk"), c.uid("tf")
+    upx, dnx = cd.get("up", ("作为 [流量]", "升值 ↑")), cd.get("down", ("作为 演员", "贬值 ↓"))
+    cols = cd.get("cols", ("成本栏 COST", "收入栏 REVENUE"))
+    toks = cd.get("tokens", ("演技", "流量"))
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label", "同一批演员 · 两种身份"))}</div>'
+             f'<div class="lg2"><div id="{up}" class="lgr"><span>{rich(upx[0])}</span><b class="l">{upx[1]}</b></div>'
+             f'<div id="{dn}" class="lgr"><span>{rich(dnx[0])}</span><b class="r">{dnx[1]}</b></div></div>'
+             f'<div id="{book}" class="book"><div class="bh">{html.escape(cd.get("title", "出钱人的账本"))}</div>'
+             f'<div class="bcols"><div class="bc"><div class="bct r">{cols[0]}</div><i></i><i></i><i></i></div>'
+             f'<div class="bc"><div class="bct l">{cols[1]}</div><i></i><i></i><i></i></div></div>'
+             f'<div id="{sk}" class="tok r">{toks[0]}</div><div id="{tr}" class="tok l">{toks[1]}</div></div>')
+    wrap_card(c, cd, a, b, inner, w=940)
+    for i_, t in ((up, cd["up_t"]), (dn, cd["down_t"])):
+        row_in(c, i_, m(t)); sfx(m(t), "ping", 0.25)
+    c.js.append(f"tl.fromTo('#{book}',{{opacity:0,y:30,rotationX:30,transformPerspective:1200}},{{opacity:1,y:0,rotationX:0,duration:.8,ease:'expo.out'}},{T(cd['book_t'])});")
+    sfx(m(cd["book_t"]), "whoosh", 0.22, 0.05)
+    for i_, t in ((sk, cd["skill_t"]), (tr, cd["traffic_t"])):
+        c.js.append(f"tl.fromTo('#{i_}',{{opacity:0,y:-140,rotation:-10}},{{opacity:1,y:0,rotation:0,duration:.6,ease:'bounce.out'}},{T(t)});")
+        sfx(m(t) + 0.3, "impact-bass-1", 0.16)
+
+def build_grid(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    T = lambda t: c.L(m(t))
+    gid, one, five, ok, lead = c.uid("g"), c.uid("o"), c.uid("f"), c.uid("ok"), c.uid("ld")
+    hits1, hits5 = [37], [37, 12, 58, 81, 66]
+    cells = "".join(f'<i class="gc{" h1" if i in hits1 else ""}{" h5" if i in hits5 and i not in hits1 else ""}"></i>' for i in range(100))
+    txt = cd.get("texts", ("投 <b>100</b> 部戏", "爆 [1] 部", "爆 [5] 部", "就非常够本"))
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label", "行业好的时候 · 投资方的算法"))}</div>'
+             f'<div class="gridw"><div id="{gid}" class="grid">{cells}</div>'
+             f'<div class="gtx"><div id="{lead}" class="gl1">{txt[0]}</div><div id="{one}" class="gl2">{rich(txt[1])}</div><div id="{five}" class="gl2">{rich(txt[2])}</div>'
+             f'<div id="{ok}" class="stamp lime sm">{html.escape(txt[3])}</div></div></div>')
+    wrap_card(c, cd, a, b, inner)
+    c.js.append(f"tl.fromTo('#{gid} .gc',{{opacity:0,scale:.3}},{{opacity:1,scale:1,duration:.3,ease:'power2.out',stagger:{{each:.006,from:'start'}}}},{c.L(a)+0.3});")
+    row_in(c, lead, a + 0.3)
+    row_in(c, one, m(cd["t_one"])); row_in(c, five, m(cd["t_five"]))
+    c.js.append(f"tl.to('#{gid} .h1',{{backgroundColor:'{LIME}',boxShadow:'0 0 18px {LIME}',duration:.25}},{T(cd['t_one'])});")
+    c.js.append(f"tl.to('#{gid} .h5',{{backgroundColor:'{LIME}',boxShadow:'0 0 18px {LIME}',duration:.25,stagger:.07}},{T(cd['t_five'])});")
+    row_in(c, ok, m(cd["t_ok"]), "stamp")
+    sfx(m(cd["t_one"]), "ping", 0.35); sfx(m(cd["t_five"]), "pop", 0.3)
+
+def build_jobs(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    T = lambda t: c.L(m(t))
+    head, foot = c.uid("jh"), c.uid("jf")
+    tiles = []
+    for t, s in cd["items"]:
+        jid, pid = c.uid("j"), c.uid("jp")
+        tiles.append(f'<div id="{jid}" class="job"><div class="jn">{html.escape(s)}</div>'
+                     f'<svg viewBox="0 0 200 60" width="200" height="60"><polyline id="{pid}" points="0,6 50,14 90,12 130,34 170,44 200,56" fill="none" stroke="{RED}" stroke-width="5" stroke-linecap="round" stroke-dasharray="260" stroke-dashoffset="260"/></svg>'
+                     f'<div class="jp">{cd.get("unit", "价格 ↓")}</div></div>')
+        c.js.append(f"tl.fromTo('#{jid}',{{opacity:0,scale:.85,y:20}},{{opacity:1,scale:1,y:0,duration:.45,ease:'back.out(1.8)'}},{T(t)});")
+        c.js.append(f"tl.fromTo('#{pid}',{{strokeDashoffset:260}},{{strokeDashoffset:0,duration:.8,ease:'power2.inOut'}},{T(t)+0.2});")
+        sfx(m(t), "pop", 0.28)
+    fk, fv = cd.get("foot", ("能把步骤说清楚的", "{价格都会往下走}"))
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label", "AI × 所有行业"))}</div>'
+             f'<div id="{head}" class="row tx">{rich(cd.get("head", "把 [手艺] 变得更便宜"))}</div>'
+             f'<div class="jobs">{"".join(tiles)}</div>'
+             f'<div id="{foot}" class="row kv"><span class="k">{html.escape(fk)}</span><span class="v">{rich(fv)}</span></div>')
+    wrap_card(c, cd, a, b, inner)
+    row_in(c, head, m(cd["t_head"])); row_in(c, foot, m(cd["t_foot"]))
+
+def build_versus(c, cd):
+    a, b = m(cd["t0"]), m(cd["t1"])
+    T = lambda t: c.L(m(t))
+    def col(items, cls):
+        out = []
+        for t, s in items:
+            iid = c.uid("v")
+            out.append(f'<div id="{iid}" class="vi">{rich(s)}</div>')
+            c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,x:{-24 if cls=='L' else 24}}},{{opacity:1,x:0,duration:.5,ease:'expo.out'}},{T(t)});")
+            sfx(m(t), "click-soft", 0.55)
+        return "".join(out)
+    lf, rf, rh = c.uid("lf"), c.uid("rf"), c.uid("rh")
+    (lh, lsub), (rhd, rsub) = cd.get("heads", (("演技", "SKILL"), ("票房", "BOX OFFICE")))
+    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label", "在你的行业里"))}</div><div class="vs">'
+             f'<div class="vcol"><div class="vh">{lh}</div><div class="vsub">{lsub}</div>{col(cd["left"], "L")}<div id="{lf}" class="vf r">{cd["left_foot"][1]}</div></div>'
+             '<div class="vmid">VS</div>'
+             f'<div class="vcol"><div id="{rh}" class="vh l">{rhd}</div><div class="vsub">{rsub}</div>{col(cd["right"], "R")}<div id="{rf}" class="vf l">{cd["right_foot"][1]}</div></div></div>')
+    wrap_card(c, cd, a, b, inner, w=980)
+    c.js.append(f"tl.fromTo('#{rh}',{{opacity:.25}},{{opacity:1,duration:.4}},{T(cd['right_t'])});")
+    for i_, t in ((lf, cd["left_foot"][0]), (rf, cd["right_foot"][0])):
+        c.js.append(f"tl.fromTo('#{i_}',{{opacity:0,scale:1.4}},{{opacity:1,scale:1,duration:.35,ease:'power4.out'}},{T(t)});")
+        sfx(m(t), "impact-bass-1", 0.18)
+
+def build_finale(c, cd):
+    a, b = m(cd["t0"]), min(DUR, m(cd["t1"]))
+    rows = []
+    for t, s in cd["rows"]:
+        rid = c.uid("fl")
+        rows.append((rid, m(t), s))
+    # one line at a time, centred in the chest zone, big
+    for i, (rid, t, s) in enumerate(rows):
+        end = rows[i + 1][1] if i + 1 < len(rows) else m(cd["t_end"])
+        c.html.append(f'<div id="{rid}" class="clip slot" data-start="{c.L(t)}" data-duration="{r2(end-t)}" data-track-index="{3+i%2}">'
+                      f'<div id="{rid}-in" class="fin">{rich_chars(s)}</div></div>')
+        c.js.append(f"tl.fromTo('#{rid}-in .c',{{opacity:0,yPercent:70,filter:'blur(10px)'}},{{opacity:1,yPercent:0,filter:'blur(0px)',duration:.5,ease:'expo.out',stagger:.03}},{c.L(t)});")
+        c.js.append(f"tl.to('#{rid}-in',{{opacity:0,y:-20,filter:'blur(8px)',duration:.25,ease:'power2.in'}},{c.L(end)-0.27});")
+    eid = c.uid("end")
+    te = m(cd["t_end"])
+    c.html.append(f'<div id="{eid}" class="clip slot" data-start="{c.L(te)}" data-duration="{r2(b-te)}" data-track-index="5">'
+                  f'<div id="{eid}-bg" class="endbg"></div><div id="{eid}-in" class="endc">'
+                  + "".join(f'<div class="enl{" l" if i % 2 else ""}">{html.escape(x)}</div>' for i, x in enumerate(cd.get("end_lines", ["演技 · 越来越便宜", "票房 · 越来越贵"])))
+                  + f'<div class="enq">{html.escape(cd.get("end_q", "你在哪一头？"))}</div></div></div>')
+    c.js.append(f"tl.fromTo('#{eid}-bg',{{opacity:0}},{{opacity:1,duration:.5}},{c.L(te)});")
+    c.js.append(f"tl.fromTo('#{eid}-in > div',{{opacity:0,y:30,filter:'blur(10px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.6,ease:'expo.out',stagger:.22}},{c.L(te)+0.1});")
+    peak = m(cd.get("peak_t", cd["rows"][1][0]))   # the line the riser builds into
+    sfx(peak, "impact-bass-2", 0.3)
+    sfx(peak - 9.6, "riser", 0.10)
+    sfx(te, "impact-bass-1", 0.22)
+
+
+# ---------------------------------------------------------------- benchmark components (2026-11)
+import random
+MEDIA_DIR = os.path.join(HF, "assets", "media")
+def media_credit(name):
+    p = os.path.join(MEDIA_DIR, "CREDITS.json")
+    c = json.load(open(p)).get(name) if os.path.exists(p) else None
+    return f"图：{c['author']} · {c['license']} · Wikimedia Commons" if c else ""
+
+def blurred_fill(name, src):
+    """pre-rendered blurred + darkened copy for the frame fill (no CSS filters on media)"""
+    out = os.path.join(MEDIA_DIR, f"_fill_{name}.jpg")
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        from PIL import Image, ImageFilter, ImageEnhance
+        im = Image.open(src).convert("RGB")
+        # tiny + heavy blur + near-black: reads as tone and colour, never as a recognisable blown-up picture
+        im = im.resize((135, max(1, round(im.height * 135 / im.width)))).filter(ImageFilter.GaussianBlur(6)).resize((540, round(im.height * 540 / im.width)), Image.BICUBIC)
+        im = ImageEnhance.Brightness(im.filter(ImageFilter.GaussianBlur(14))).enhance(0.2)
+        ImageEnhance.Color(im).enhance(0.5).save(out, quality=88)
+    return f"assets/media/_fill_{name}.jpg"
+
+BAND = {"GFX": (500, 680), "FULL": (0, 1920), "PIP_TL": (600, 600), "PIP_TR": (600, 600),
+        "PIP_BL": (290, 820), "PIP_BR": (290, 820), "AVATAR": (622, 560)}
+
+def fit_title(t, cap=140, width=960):
+    """font size so a .tc-t line (letter-spacing .12em) fits inside the frame"""
+    n = len(re.sub(r"[\[\]{}]", "", t))
+    return min(cap, int(width / max(1, n * 1.12)))
+
+def build_media(c, cd):
+    """real photo in a band (or full frame) over its own blurred fill; slow push; optional title / name tag"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    name = cd["src"]
+    src = os.path.join(MEDIA_DIR, name + ".jpg")
+    md = mode_at(a + 0.01)
+    top, h = cd.get("band", BAND.get(md, BAND["GFX"]))
+    mid = c.uid("md")
+    fill = blurred_fill(name, src)
+    img_src = mono_copy_full(name) if cd.get("mono") else f"assets/media/{name}.jpg"
+    pos = cd.get("pos")
+    if not pos:   # portrait photo in a landscape window: keep the face (upper third) in frame
+        from PIL import Image
+        with Image.open(src) as im_: pos = "50% 22%" if im_.height > im_.width else "50% 50%"
+    parts = [f'<div class="md-fill" style="background-image:url({fill})"></div>',
+             f'<div class="md-band" style="top:{top}px;height:{h}px"><img id="{mid}-img" src="{img_src}" style="object-position:{pos}" alt="">'
+             f'<i class="md-vig"></i>']
+    if cd.get("lower"):
+        cn, en, role = (list(cd["lower"]) + ["", ""])[:3]
+        parts.append(f'<div id="{mid}-lt" class="md-lt"><em>{html.escape(en)}</em><b>{html.escape(cn)}</b><span>{html.escape(role)}</span></div>')
+    cr = cd.get("credit", media_credit(name))
+    if cr: parts.append(f'<div class="md-cr">{html.escape(cr)}</div>')
+    parts.append("</div>")
+    if cd.get("title"):
+        parts.append(f'<div id="{mid}-tt" class="md-tt" style="top:{top + h // 2 - 90}px"><div class="tc-t" style="font-size:{fit_title(cd["title"])}px">{rich_chars(cd["title"])}</div>'
+                     + (f'<div class="tc-e">{html.escape(cd.get("en", ""))}</div>' if cd.get("en") else "") + "</div>")
+    c.html.append(f'<div id="{mid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">' + "".join(parts) + "</div>")
+    la, lb = c.L(a), c.L(b)
+    moves = [(1.0, 1.08, 0, -24), (1.12, 1.0, 0, 0), (1.0, 1.06, 0, 24), (1.06, 1.06, -30, 30)]   # push L / pull out / push R / pan
+    k_ = len([h for h in c.html if 'md-band' in h]) % len(moves)
+    s0, s1, x0, x1 = moves[k_]
+    if "push" in cd: s0, s1, x0, x1 = 1.0, cd["push"], 0, cd.get("drift", -24)
+    c.js.append(f"tl.fromTo('#{mid}',{{opacity:0}},{{opacity:1,duration:.18,ease:'none'}},{la});")
+    c.js.append(f"tl.fromTo('#{mid}-img',{{scale:{s0},x:{x0}}},{{scale:{s1},x:{x1},duration:{r2(b-a)},ease:'none'}},{la});")
+    if cd.get("lower"):
+        c.js.append(f"tl.fromTo('#{mid}-lt',{{opacity:0,x:-30,clipPath:'inset(0% 100% 0% 0%)'}},{{opacity:1,x:0,clipPath:'inset(0% 0% 0% 0%)',duration:.6,ease:'expo.out'}},{la+0.35});")
+    if cd.get("title"):
+        c.js.append(f"tl.fromTo('#{mid}-tt .c',{{opacity:0,y:28,filter:'blur(14px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.7,ease:'expo.out',stagger:.05}},{la+0.15});")
+        c.js.append(f"tl.fromTo('#{mid}-tt',{{scale:1}},{{scale:1.05,duration:{r2(b-a)},ease:'none'}},{la});")
+    c.js.append(f"tl.to('#{mid}',{{opacity:0,duration:.16}},{r2(lb-0.17)});")
+
+def build_titlecard(c, cd):
+    """chapter-scale title: kicker + metallic title + wide-tracked English over moving particles or a photo"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    tid = c.uid("tc")
+    rng = random.Random(len(cd["title"]) * 97 + int(cd["t0"] * 10))
+    bg = cd.get("bg", "particles")
+    if bg.startswith("media:"):
+        name = bg[6:]
+        back = f'<div class="md-fill" style="background-image:url({blurred_fill(name, os.path.join(MEDIA_DIR, name + ".jpg"))})"></div><img id="{tid}-ph" class="tc-ph" src="assets/media/{name}.jpg" alt="">'
+    else:
+        dots = "".join(f'<i class="pt" style="left:{rng.uniform(0,1080):.0f}px;top:{rng.uniform(200,2100):.0f}px;width:{(sz:=rng.choice([2,2,3,3,4,6]))}px;height:{sz}px;opacity:{rng.uniform(.25,.9):.2f}"></i>' for _ in range(80))
+        back = f'<div class="tc-bg"><i class="tc-glow"></i>{dots}</div>'
+    c.html.append(f'<div id="{tid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">{back}'
+                  f'<div id="{tid}-in" class="tc-in"><div class="tc-k"><i></i>{html.escape(cd.get("kicker", ""))}<i></i></div>'
+                  f'<div class="tc-t" style="font-size:{fit_title(cd["title"])}px">{rich_chars(cd["title"])}</div><div class="tc-e">{html.escape(cd.get("en", ""))}</div></div></div>')
+    la, lb, d = c.L(a), c.L(b), r2(b - a)
+    if bg.startswith("media:"):
+        c.js.append(f"tl.fromTo('#{tid}-ph',{{scale:1.14}},{{scale:1.02,duration:{d},ease:'power1.out'}},{la});")
+    else:
+        c.js.append(f"tl.fromTo('#{tid} .pt',{{y:0}},{{y:-420,duration:{d},ease:'none',stagger:{{each:0.0,from:'random'}}}},{la});")
+        c.js.append(f"tl.fromTo('#{tid} .tc-glow',{{scale:.8,opacity:.5}},{{scale:1.25,opacity:1,duration:{d},ease:'sine.out'}},{la});")
+    c.js.append(f"tl.fromTo('#{tid}-in .tc-t .c',{{opacity:0,y:34,filter:'blur(16px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.8,ease:'expo.out',stagger:.06}},{la+0.08});")
+    c.js.append(f"tl.fromTo('#{tid}-in .tc-k',{{opacity:0,scaleX:1.3}},{{opacity:1,scaleX:1,duration:.9,ease:'expo.out'}},{la+0.25});")
+    c.js.append(f"tl.fromTo('#{tid}-in .tc-e',{{opacity:0}},{{opacity:1,duration:.6}},{la+0.55});")
+    c.js.append(f"tl.fromTo('#{tid}-in',{{scale:1}},{{scale:1.06,duration:{d},ease:'none'}},{la});")
+    c.js.append(f"tl.to('#{tid}-in',{{opacity:0,filter:'blur(10px)',duration:.25}},{r2(lb-0.27)});")
+    sfx(a, "impact-bass-2", 0.2)
+    sfx(a, "whoosh-cinematic", 0.12, 0.6)
+
+def build_number(c, cd):
+    """big metallic number with a slot-machine digit roll; label above, English below"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    t_in = m(cd.get("t_in", cd["t0"]))
+    cols = []
+    for ch in cd["value"]:
+        if ch.isdigit():
+            strip = "".join(f"<span>{k % 10}</span>" for k in range(20))
+            cols.append(f'<span class="nb-col"><span class="nb-strip" data-d="{ch}">{strip}</span></span>')
+        else:
+            cols.append(f'<span class="nb-sym">{html.escape(ch)}</span>')
+    inner = (f'<div class="nb-l">{html.escape(cd.get("label", ""))}</div>'
+             f'<div class="nb-v">{html.escape(cd.get("prefix", ""))}<span class="nb-digits">{"".join(cols)}</span><span class="nb-u">{html.escape(cd.get("unit", ""))}</span></div>'
+             f'<div class="nb-e">{html.escape(cd.get("en", ""))}</div>')
+    kid = wrap_card(c, cd, a, b, inner, glass=False, extra_cls="nb", w=1000)
+    lt = c.L(t_in)
+    # roll every digit column to its value, rightmost digit settling first (seek-safe: plain fromTo per strip)
+    c.js.append(f"[...document.querySelectorAll('#{kid}-in .nb-strip')].reverse().forEach((s,i)=>{{const d=+s.dataset.d;"
+                f"tl.fromTo(s,{{yPercent:0,filter:'blur(6px)'}},{{yPercent:-(10+d)*5,filter:'blur(0px)',duration:1.1+i*0.12,ease:'expo.out'}},{lt});}});")
+    c.js.append(f"tl.fromTo('#{kid}-in .nb-u',{{opacity:0,x:-16}},{{opacity:1,x:0,duration:.5,ease:'expo.out'}},{lt+0.6});")
+    sfx(t_in + 1.0, "ping", 0.32)
+
+def build_place(c, cd):
+    """vlog location tag: pin + place (+ English, + time), top-left, drops in and slides out"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    pid = c.uid("pl")
+    sub = " · ".join(x for x in (cd.get("en", ""), cd.get("time", "")) if x)
+    c.html.append(f'<div id="{pid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">'
+                  f'<div id="{pid}-in" class="plc"><i id="{pid}-pin" class="pin"><i class="pinh"></i></i><div><b>{html.escape(cd["place"])}</b>'
+                  + (f'<span>{html.escape(sub)}</span>' if sub else "") + '</div></div></div>')
+    la, lb = c.L(a), c.L(b)
+    c.js.append(f"tl.fromTo('#{pid}-in',{{opacity:0,x:-40,clipPath:'inset(0% 100% 0% 0%)'}},{{opacity:1,x:0,clipPath:'inset(0% 0% 0% 0%)',duration:.6,ease:'expo.out'}},{la});")
+    c.js.append(f"tl.fromTo('#{pid}-pin',{{y:-26,opacity:0}},{{y:0,opacity:1,duration:.5,ease:'bounce.out'}},{la+0.1});")
+    c.js.append(f"tl.to('#{pid}-in',{{opacity:0,x:-20,duration:.3,ease:'power2.in'}},{r2(lb-0.32)});")
+    sfx(a + 0.1, "pop", 0.18)
+
+
+def build_montage(c, cd):
+    """phrase-matched real-footage montage: one still per beat, each with its own push, hard cuts between"""
+    items = cd["items"]                    # [(t, src[, credit])]
+    end = m(cd["t1"])
+    for k, it in enumerate(items):
+        t, src = it[0], it[1]
+        t_next = items[k + 1][0] if k + 1 < len(items) else cd["t1"]
+        sub = dict(src=src, t0=t, t1=t_next, push=1.10 if k % 2 == 0 else 1.06, drift=(-30 if k % 2 == 0 else 30))
+        if len(it) > 2: sub["credit"] = it[2]
+        if "band" in cd: sub["band"] = cd["band"]
+        if cd.get("mono"): sub["mono"] = True
+        if len(it) > 3: sub["pos"] = it[3]
+        build_media(c, sub)
+
+def build_cascade(c, cd):
+    """research flip-through: real screenshots land on a pile one after another (credibility beat)"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    cid = c.uid("cs")
+    items = cd["items"]                    # [(t, path under hf/assets, optional caption)]
+    rng = random.Random(len(items) * 31 + int(cd["t0"]))
+    cards = []
+    for k, it in enumerate(items):
+        rot = rng.uniform(-6, 6); dx = rng.uniform(-50, 50); dy = rng.uniform(-30, 30)
+        cards.append(f'<div class="cs-pos" style="left:{150 + dx:.0f}px;top:{360 + dy:.0f}px;transform:rotate({rot:.1f}deg)"><div id="{cid}-{k}" class="cs-card">'
+                     f'<img src="{it[1]}" alt="">' + (f'<span>{html.escape(it[2])}</span>' if len(it) > 2 else "") + '</div></div>')
+    c.html.append(f'<div id="{cid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6"><div class="cs-bg"></div>{"".join(cards)}</div>')
+    for k, it in enumerate(items):
+        t = c.L(m(it[0]))
+        c.js.append(f"tl.fromTo('#{cid}-{k}',{{opacity:0,y:240,scale:1.12,filter:'blur(8px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.45,ease:'expo.out'}},{t});")
+        if k: c.js.append(f"tl.to('#{cid}-{k-1}',{{opacity:.55,scale:.94,filter:'blur(3px)',duration:.4}},{t});")
+        sfx(m(it[0]), "click-soft", 0.4)
+    c.js.append(f"tl.to('#{cid}',{{opacity:0,duration:.2}},{r2(c.L(b)-0.22)});")
+
+def person_cutout(name):
+    """Vision person matte -> RGBA cutout PNG next to the photo (cached)"""
+    src = os.path.join(MEDIA_DIR, name + ".jpg")
+    out = os.path.join(MEDIA_DIR, f"_cut_{name}.png")
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        import subprocess
+        from PIL import Image, ImageFilter
+        mask = os.path.join(MEDIA_DIR, f"_mask_{name}.png")
+        subprocess.run([os.path.join(os.environ["THAE_BIN"], "seg"), src, mask], check=True, capture_output=True)
+        im = Image.open(src).convert("RGB")
+        mk = Image.open(mask).convert("L").resize(im.size).filter(ImageFilter.GaussianBlur(1.2))
+        im.putalpha(mk)
+        bb = mk.point(lambda v: 255 if v > 60 else 0).getbbox() or (0, 0, im.width, im.height)
+        im.crop(bb).save(out)                       # tight crop: the person only
+    return f"assets/media/_cut_{name}.png"
+
+def mono_copy(name):
+    src = os.path.join(MEDIA_DIR, name + ".jpg")
+    out = os.path.join(MEDIA_DIR, f"_bw_{name}.jpg")
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        from PIL import Image, ImageEnhance
+        from PIL import ImageFilter
+        im = ImageEnhance.Contrast(Image.open(src).convert("L")).enhance(1.15)
+        im = im.resize((900, round(im.height * 900 / im.width))).filter(ImageFilter.GaussianBlur(5))
+        ImageEnhance.Brightness(im).enhance(0.42).convert("RGB").save(out, quality=90)
+    return f"assets/media/_bw_{name}.jpg"
+
+def mono_copy_full(name):
+    """full-resolution black-and-white version for documentary / emotional beats"""
+    src = os.path.join(MEDIA_DIR, name + ".jpg")
+    out = os.path.join(MEDIA_DIR, f"_mono_{name}.jpg")
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        from PIL import Image, ImageEnhance
+        im = ImageEnhance.Contrast(Image.open(src).convert("L")).enhance(1.12)
+        im.convert("RGB").save(out, quality=92)
+    return f"assets/media/_mono_{name}.jpg"
+
+def build_quote(c, cd):
+    """pull-quote: a person's own words over their photo (or the dark ground), big quote mark, attribution"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    qid = c.uid("qt")
+    bg = ""
+    if cd.get("src"):
+        bg = f'<div class="md-fill" style="background-image:url({blurred_fill(cd["src"], os.path.join(MEDIA_DIR, cd["src"] + ".jpg"))})"></div>' \
+             f'<img id="{qid}-ph" class="qt-ph" src="{mono_copy_full(cd["src"])}" alt="">'
+    c.html.append(f'<div id="{qid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">{bg}'
+                  f'<div id="{qid}-in" class="qt"><i class="qt-m">“</i><div class="qt-t">{rich_chars(cd["text"])}</div>'
+                  f'<div class="qt-who">— {html.escape(cd.get("who", ""))}</div></div></div>')
+    la = c.L(a)
+    if cd.get("src"):
+        c.js.append(f"tl.fromTo('#{qid}-ph',{{scale:1.08}},{{scale:1.0,duration:{r2(b-a)},ease:'none'}},{la});")
+    c.js.append(f"tl.fromTo('#{qid}-in .qt-m',{{opacity:0,scale:2,y:-30}},{{opacity:1,scale:1,y:0,duration:.6,ease:'expo.out'}},{la+0.05});")
+    c.js.append(f"tl.fromTo('#{qid}-in .c',{{opacity:0,y:20}},{{opacity:1,y:0,duration:.35,ease:'power2.out',stagger:.035}},{la+0.25});")
+    c.js.append(f"tl.fromTo('#{qid}-in .qt-who',{{opacity:0,x:-20}},{{opacity:1,x:0,duration:.5,ease:'expo.out'}},{la+0.6});")
+    c.js.append(f"tl.to('#{qid}',{{opacity:0,duration:.2}},{r2(c.L(b)-0.22)});")
+    sfx(a + 0.05, "whoosh", 0.16, 0.05)
+
+def build_behind(c, cd):
+    """cold-open / hook: giant keyword(s) BETWEEN a photo and the cut-out person (depth), optional mono photo + name tag"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    bid = c.uid("bh")
+    name = cd["src"]
+    photo = mono_copy(name) if cd.get("mono", True) else f"assets/media/{name}.jpg"
+    cut = person_cutout(name)
+    words = cd["words"] if isinstance(cd["words"], list) else [cd["words"]]
+    pos = cd.get("pos", "50% 22%")          # object-position: keep the face in frame
+    wl = "".join(f'<div class="bh-w">{rich_chars(w)}</div>' for w in words)
+    lt = ""
+    if cd.get("lower"):
+        cn, en, role = (list(cd["lower"]) + ["", ""])[:3]
+        lt = f'<div id="{bid}-lt" class="md-lt bh-lt"><em>{html.escape(en)}</em><b>{html.escape(cn)}</b><span>{html.escape(role)}</span></div>'
+    cr = cd.get("credit", media_credit(name))
+    c.html.append(f'<div id="{bid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">'
+                  f'<div id="{bid}-cam" class="bh-cam"><img class="bh-ph" src="{photo}" style="object-position:{pos}" alt="">'
+                  f'<div id="{bid}-words" class="bh-words">{wl}</div>'
+                  f'<img class="bh-cut" src="{cut}" style="width:{int(1080 * cd.get("person", 0.8))}px" alt=""></div>{lt}'
+                  + (f'<div class="md-cr bh-cr">{html.escape(cr)}</div>' if cr else "") + '</div>')
+    la, d = c.L(a), r2(b - a)
+    c.js.append(f"tl.fromTo('#{bid}-cam',{{scale:1.12}},{{scale:1.0,duration:{d},ease:'power1.out'}},{la});")
+    c.js.append(f"tl.fromTo('#{bid}-words .c',{{opacity:0,scale:1.6,filter:'blur(18px)'}},{{opacity:1,scale:1,filter:'blur(0px)',duration:.55,ease:'expo.out',stagger:.08}},{la+0.12});")
+    c.js.append(f"tl.fromTo('#{bid}-words',{{y:0}},{{y:-40,duration:{d},ease:'none'}},{la});")
+    if lt:
+        c.js.append(f"tl.fromTo('#{bid}-lt',{{opacity:0,x:-30,clipPath:'inset(0% 100% 0% 0%)'}},{{opacity:1,x:0,clipPath:'inset(0% 0% 0% 0%)',duration:.6,ease:'expo.out'}},{la+0.6});")
+    c.js.append(f"tl.to('#{bid}',{{opacity:0,duration:.16}},{r2(c.L(b)-0.17)});")
+    sfx(a + 0.12, "impact-bass-1", 0.24)
+
+def build_dip(c, cd):
+    """dip to black between sections: a breath before the next movement"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    did = c.uid("dp")
+    c.html.append(f'<div id="{did}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="7"><div id="{did}-k" class="dipk"></div></div>')
+    half = r2((b - a) / 2)
+    c.js.append(f"tl.fromTo('#{did}-k',{{opacity:0}},{{opacity:1,duration:{half},ease:'power2.in'}},{c.L(a)});")
+    c.js.append(f"tl.to('#{did}-k',{{opacity:0,duration:{half},ease:'power2.out'}},{r2(c.L(a)+half)});")
+
+BUILDERS_EXTRA = dict(quote=build_quote, behind=build_behind, dip=build_dip, media=build_media, titlecard=build_titlecard, number=build_number, place=build_place, montage=build_montage, cascade=build_cascade)
+
+BUILDERS = dict(board=build_board, hook=build_hook, news=build_news, stat=build_stat, stat2=build_stat2,
+                pill=build_pill, pill2=build_pill2, question=build_question, question2=build_question2,
+                chapter=build_chapter, swap=build_swap, trend=build_trend, dumbbell=build_dumbbell,
+                ledger=build_ledger, grid=build_grid, jobs=build_jobs, versus=build_versus, finale=build_finale)
+BUILDERS.update(BUILDERS_EXTRA)
+
+_fp = os.path.join(ROOT, "src", "fonts.css")
+FONTS = open(_fp).read() if os.path.exists(_fp) else ""
+CSS_CARDS = FONTS + style("cards.css")
+SFX_DUR = dict(whoosh=0.575, **{'whoosh-cinematic':5.544}, **{'swipe-digital':0.912, 'click-soft':0.366, 'impact-bass-1':2.116, 'impact-bass-2':2.592, 'glitch-1':2.638, 'glitch-3':3.096, 'key-press':0.432}, pop=0.72, ping=1.32, riser=10.032, shutter=0.34, error=1.62, typing=1.541)
+
+FULL_SPANS = [(s0, (MODES[i + 1][0] if i + 1 < len(MODES) else DUR)) for i, (s0, md0) in enumerate(MODES) if md0 == "FULL"]
+
+def yield_to_presenter(c):
+    """a card that spans a short FULL return (presenter back on camera) steps aside and comes back afterwards,
+    so returns can be added to MODES without splitting cards by hand"""
+    for h in c.html:
+        mm = re.match(r'<div id="([^"]+)" class="clip slot" data-start="([\d.]+)" data-duration="([\d.]+)"', h)
+        if not mm: continue
+        sid, a, b = mm.group(1), c.start + float(mm.group(2)), c.start + float(mm.group(2)) + float(mm.group(3))
+        if mode_at(a + 0.01) == "FULL": continue
+        for s0, e0 in FULL_SPANS:
+            if a + 0.3 < s0 and e0 < b - 0.3:
+                c.js.append(f"tl.to('#{sid}',{{opacity:0,duration:.15,ease:'power1.in'}},{r2(s0 - c.start)});")
+                c.js.append(f"tl.to('#{sid}',{{opacity:1,duration:.3,ease:'power2.out'}},{r2(e0 - c.start)});")
+
+def write_comp(c):
+    yield_to_presenter(c)
+    body = "\n".join(c.html)
+    js = "\n".join(c.js)
+    doc = f"""<template id="{c.id}-template">
+<style>
+#root {{ position:absolute; inset:0; }}
+{CSS_CARDS}
+</style>
+<div id="root" data-composition-id="{c.id}" data-width="1080" data-height="1920">
+{body}
+</div>
+<script>
+const tl = gsap.timeline({{ paused: true }});
+{js}
+window.__timelines["{c.id}"] = tl;
+</script>
+</template>
+"""
+    open(os.path.join(HF, "compositions", f"{c.id}.html"), "w").write(doc)
+
+# ---------------------------------------------------------------- captions
+def captions():
+    r = json.load(open(os.path.join(ROOT, "src/asr.json")))
+    chars = []  # (char, src_t0, src_t1)
+    segs = []
+    for s in r["segments"]:
+        text = "".join(w["word"] for w in s["words"]).strip()
+        ctimes = []
+        for w in s["words"]:
+            g = [ch for ch in w["word"].strip() if ch.strip()]
+            n = max(1, len(g))
+            for i, ch in enumerate(g):
+                ctimes.append((w["start"] + (w["end"] - w["start"]) * i / n, w["start"] + (w["end"] - w["start"]) * (i + 1) / n))
+        fixed = text
+        for a_, b_ in spec.FIX:
+            fixed = fixed.replace(a_, b_)
+        segs.append((fixed, ctimes, s["words"][0]["start"], s["words"][-1]["end"]))
+    groups = []
+    for text, ctimes, s0, s1 in segs:
+        # proportional char -> time
+        glyph = [ch for ch in text]
+        n = len(glyph)
+        def t_of(i):
+            j = min(len(ctimes) - 1, int(i * len(ctimes) / max(1, n)))
+            return ctimes[j]
+        # split into phrases at punctuation, then cap at 13 glyphs
+        parts, cur, start_i = [], "", 0
+        for i, ch in enumerate(glyph):
+            if ch in "，。！？、；：,.!?;:" and not (ch == "." and 0 < i < n - 1 and glyph[i-1].isdigit() and glyph[i+1].isdigit()):
+                if cur.strip(): parts.append((cur, start_i, i))
+                cur, start_i = "", i + 1
+                continue
+            cur += ch
+        if cur.strip(): parts.append((cur, start_i, n))
+        for ptxt, i0, i1 in parts:
+            ptxt = ptxt.strip()
+            L_ = len(ptxt)
+            k = math.ceil(L_ / 13)
+            cuts_ = [0]
+            for q in range(1, k):
+                ideal = round(L_ * q / k)
+                best = ideal
+                for d in (0, 1, -1, 2, -2, 3, -3):
+                    j = ideal + d
+                    if 2 <= j <= L_ - 2 and (ptxt[j-1] in "的了是在就和也都还呢吧啊着过" or ptxt[j] in "那但可所就而我你他它这"):
+                        best = j; break
+                cuts_.append(best)
+            cuts_.append(L_)
+            for q in range(k):
+                sub = ptxt[cuts_[q]:cuts_[q+1]]
+                a0 = i0 + cuts_[q]
+                a1 = min(i1, a0 + len(sub))
+                groups.append([sub, m(t_of(a0)[0]), m(t_of(max(a0, a1 - 1))[1])])
+    # timing: open at first glyph, close at next group's start (cap 0.6s linger)
+    out = []
+    for i, (txt, a, b) in enumerate(groups):
+        nxt = groups[i + 1][1] if i + 1 < len(groups) else DUR
+        end = min(nxt, b + 0.6)
+        if end - a < 0.35: end = min(nxt, a + 0.35)
+        out.append((txt, max(0.08, a), max(a + 0.2, end)))
+    return out
+
+def cap_html(caps):
+    kw = sorted(spec.KEYWORDS, key=len, reverse=True)
+    rows, js = [], []
+    for i, (txt, a, b) in enumerate(caps):
+        md = mode_at(a + 0.05)
+        top = {"FULL": 1240, "AVATAR": 1258, "PIP_TL": 1258, "PIP_TR": 1258, "PIP_BL": 1182, "PIP_BR": 1182, "GFX": 1258}[md]
+        marked = txt
+        spans = []
+        j = 0
+        while j < len(marked):
+            hit = next((k for k in kw if marked.startswith(k, j)), None)
+            if hit:
+                spans.append(f'<em class="k">{html.escape(hit)}</em>'); j += len(hit)
+            else:
+                spans.append(html.escape(marked[j])); j += 1
+        cid = f"cap{i}"
+        rows.append(f'<div id="{cid}" class="clip cg" data-start="{r2(a)}" data-duration="{r2(b-a)}" data-track-index="0" style="top:{top}px"><span class="ct">{"".join(spans)}</span></div>')
+        if STYLE["captions"] in ("keyword", "vlog") and 'class="k"' in "".join(spans):
+            js.append(f"tl.fromTo('#{cid} .ct',{{opacity:0,y:14,scale:1.06,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.22,ease:'back.out(2)'}},{r2(a)});")
+        else:
+            js.append(f"tl.fromTo('#{cid} .ct',{{opacity:0,y:14,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.16,ease:'power2.out'}},{r2(a)});")
+        js.append(f"tl.set('#{cid} .ct',{{opacity:0,visibility:'hidden'}},{r2(b)});")
+    doc = f"""<template id="captions-template">
+<style>
+{FONTS}
+#root {{ position:absolute; inset:0; }}
+.cg {{ position:absolute; left:0; width:1080px; text-align:center; overflow:visible; }}
+.ct {{ display:inline-block; padding:6px 22px 10px; font-family:'Noto Sans SC'; font-weight:{ {"keyword": 800, "vlog": 900}.get(STYLE["captions"], 700) }; font-size:{ {"keyword": 60, "vlog": 58}.get(STYLE["captions"], 56) }px; line-height:1.18; color:#F7F6F2; letter-spacing:.01em;
+  text-shadow:0 2px 2px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.55),0 6px 28px rgba(0,0,0,.45); }}
+.ct .k {{ font-style:normal; color:{ {"keyword": LIME, "vlog": "#FFD84A"}.get(STYLE["captions"], "inherit") }; {"font-size:1.16em;" if STYLE["captions"] == "vlog" else ""} }}
+</style>
+<div id="root" data-composition-id="captions" data-width="1080" data-height="1920">
+{chr(10).join(rows)}
+</div>
+<script>
+const tl = gsap.timeline({{ paused: true }});
+{chr(10).join(js)}
+window.__timelines["captions"] = tl;
+</script>
+</template>
+"""
+    open(os.path.join(HF, "compositions", "captions.html"), "w").write(doc)
+    return caps
+
+# ---------------------------------------------------------------- root
+def build_root(keys, chapters):
+    clips = {"FULL": "inset(0px 0px 0px 0px round 0px)", "GFX": "inset(960px 540px 960px 540px round 0px)"}
+    for k_, (cx, cy, r) in CIRCLES.items():
+        clips[k_] = f"inset({cy-r}px {1080-cx-r}px {1920-cy-r}px {cx-r}px round {r}px)"
+    def rig(md):  # ring / label / glow transforms that move the AVATAR decoration onto this circle
+        cx, cy, r = CIRCLES[md]
+        k = (2 * r + 8) / 400
+        return k, f"x:{cx-540},y:{cy-AV_CY}", f"x:{cx-540},y:{cy+r-(AV_CY+AV_R)}"
+    js = [f"const K={json.dumps(keys, separators=(',', ':'))};",
+          "gsap.set('#cam',{x:K[0][1],y:K[0][2],scale:K[0][3]});",
+          "for(let i=1;i<K.length;i++){const p=K[i-1],k=K[i];if(k[4]){tl.set('#cam',{x:k[1],y:k[2],scale:k[3]},k[0]);}else{tl.to('#cam',{x:k[1],y:k[2],scale:k[3],duration:Math.max(.001,k[0]-p[0]),ease:'none'},p[0]);}}",
+          f"gsap.set('#camWin',{{clipPath:'{clips['FULL']}'}});", "gsap.set('#flash',{opacity:0});gsap.set('#ring',{scale:.6,opacity:0,x:0,y:0});gsap.set('#avLab',{x:0,y:0});gsap.set('#avGlow',{x:0,y:0});gsap.set('#ringd',{rotation:0});gsap.set('#gx i',{opacity:0,x:0});"]
+    deco = lambda md: "#fullDeco" if md == "FULL" else (None if md == "GFX" else "#avDeco")
+    js.append("gsap.set('#avDeco',{opacity:0});gsap.set('#fullDeco',{opacity:1});")
+    prev = "FULL"
+    for i, (s, md) in enumerate(MODES[1:]):
+        hard = "GFX" in (prev, md)
+        style_ = TRANS.get(round(s, 3)) or ("flash" if hard and STYLE.get("cut") == "flash" else
+                 ("glitch" if (not hard and i % 3 != 1) else ("clean" if not hard else "hard")))
+        if style_ == "dip":
+            js.append(f"tl.fromTo('#flash',{{opacity:0,backgroundColor:'#000'}},{{immediateRender:false,keyframes:[{{opacity:1,duration:.18}},{{opacity:0,duration:.32}}]}},{r2(s-0.18)});")
+        if style_ == "flash":
+            js.append(f"tl.fromTo('#flash',{{opacity:.85,backgroundColor:'#fff'}},{{immediateRender:false,opacity:0,duration:.22,ease:'power2.out'}},{r2(s)});")
+        if hard:
+            js.append(f"tl.set('#camWin',{{clipPath:'{clips[md]}'}},{r2(s)});")
+        else:
+            js.append(f"tl.to('#camWin',{{clipPath:'{clips[md]}',duration:{TR},ease:'power3.inOut'}},{r2(s)});")
+        if deco(prev) != deco(md):
+            if deco(prev): js.append(f"tl.to('{deco(prev)}',{{opacity:0,duration:{0.01 if hard else .25}}},{r2(s)});")
+            if deco(md): js.append(f"tl.to('{deco(md)}',{{opacity:1,duration:{0.01 if hard else .4}}},{r2(s if hard else s+0.3)});")
+        if is_circle(md):
+            k, pos, lab = rig(md)
+            if is_circle(prev):   # circle to circle: the rig glides with the camera window
+                js.append(f"tl.to('#ring',{{{pos},scale:{k:.4f},opacity:1,duration:{TR},ease:'power3.inOut'}},{r2(s)});")
+                js.append(f"tl.to('#avLab',{{{lab},duration:{TR},ease:'power3.inOut'}},{r2(s)});tl.to('#avGlow',{{{pos},duration:{TR},ease:'power3.inOut'}},{r2(s)});")
+            else:
+                js.append(f"tl.set('#ring',{{{pos},scale:{k*0.6:.4f},opacity:0}},{r2(s)});tl.to('#ring',{{scale:{k:.4f},opacity:1,duration:.7,ease:'expo.out'}},{r2(s+0.25)});")
+                js.append(f"tl.set('#avLab',{{{lab}}},{r2(s)});tl.set('#avGlow',{{{pos}}},{r2(s)});")
+            end = next((s2 for s2, _ in MODES if s2 > s), DUR)
+            js.append(f"tl.set('#ringd',{{rotation:0}},{r2(s)});tl.to('#ringd',{{rotation:{int((end-s)*12)},duration:{r2(end-s-0.05)},ease:'none'}},{r2(s)});")
+        # glitch slices (layout morphs only; speaker-less shots are clean hard cuts)
+        gx1, gx2 = [-60, 40, -20, 70][i % 4], [30, -50, 15][i % 3]
+        if style_ == "glitch": js.append(f"tl.to('#gx i',{{keyframes:[{{opacity:.8,x:{gx1},duration:.06}},{{x:{gx2},duration:.06}},{{opacity:0,x:0,duration:.08}}],stagger:.012}},{r2(s+0.05)});")
+        prev = md
+    # chapter labels in the HUD
+    for i, (cid, st, num, title, *_en) in enumerate(spec.CHAPTERS):
+        a = m(st)
+        b = m(spec.CHAPTERS[i + 1][1]) if i + 1 < len(spec.CHAPTERS) else DUR
+        js.append(f"tl.fromTo('#hc{i}',{{opacity:0,x:-14}},{{opacity:1,x:0,duration:.5,ease:'expo.out'}},{r2(a+0.2)});")
+        if b < DUR: js.append(f"tl.to('#hc{i}',{{opacity:0,duration:.2}},{r2(b)});")
+    # running timecode
+    js.append(f"(()=>{{const o={{v:0}},el=document.getElementById('tc');const f=n=>String(Math.floor(n)).padStart(2,'0');"
+              f"tl.fromTo(o,{{v:0}},{{v:{DUR},duration:{DUR},ease:'none',onUpdate:()=>{{const s=o.v;el.textContent=f(s/60)+':'+f(s%60)+':'+f((s%1)*30);}}}},0);}})();")
+    js.append(f"tl.fromTo('#recdot',{{opacity:1}},{{opacity:.15,duration:.6,ease:'steps(1)',repeat:{int(DUR/1.2)},yoyo:true}},0);")
+    hud_ch = "".join(f'<div id="hc{i}" class="hch"><b>CH.{c[2]}</b><span>{c[3]}</span>' + (f'<em>{c[4]}</em>' if len(c) > 4 else '') + '</div>' for i, c in enumerate(spec.CHAPTERS))
+    hosts = []
+    for i, (cid, a, b) in enumerate(chapters):
+        hosts.append(f'<div id="{cid}" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" data-start="{r2(a)}" data-duration="{r2(b-a)}" data-track-index="{10+i}" data-track-kind="graphics" data-width="1080" data-height="1920"></div>')
+    hosts.append(f'<div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-start="0" data-duration="{DUR}" data-track-index="20" data-track-kind="captions" data-width="1080" data-height="1920"></div>')
+    sounds, lanes = [], [0.0] * 12
+    for i, (t, name, vol) in enumerate(sorted(SFX)):
+        if t >= DUR - 0.3: continue
+        d = min(SFX_DUR[name], DUR - t)
+        lane = next(j for j in range(12) if lanes[j] <= t + 1e-3); lanes[lane] = t + d
+        sounds.append(f'<audio id="sx{i}" class="clip" src="assets/sfx/{name}.mp3" data-start="{t}" data-duration="{r2(d)}" data-track-index="{30 + lane}" data-volume="{vol}"></audio>')
+    root_css = FONTS + style("root.css")
+    if STYLE.get("preset") == "vlog":
+        root_css += "\n#hud, #fullDeco .br, #gx { display:none; }\n"
+    bgm = getattr(spec, "BGM", None)   # dict(src="assets/bgm/x.mp3", volume=0.12, start=0)
+    if bgm:
+        # fade the bed out across the held beat after the last word (starts ~0.5 s before the voice stops)
+        fade_out = 2.5 if VOICE_END is None else r2(min(2.5, max(1.2, DUR - VOICE_END + 0.5)))
+        sounds.append(f'<audio id="bgm" class="clip" src="{bgm["src"]}" data-start="0" data-duration="{DUR}" data-media-start="{bgm.get("start", 0)}" '
+                      f'data-track-index="40" data-volume="{bgm.get("volume", 0.12)}" data-fade-in="1.2" data-fade-out="{fade_out}"></audio>')
+    doc = f"""<!doctype html>
+<html lang="zh-CN" data-resolution="portrait">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+{root_css}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{DUR}" data-width="1080" data-height="1920">
+  <div id="bg"><i class="glow"></i><i class="glow2"></i></div>
+  <div id="avDeco"><div id="avGlow" class="avgrid"></div><div id="ring"><i id="ringd"></i><i class="ring2"></i></div><div id="avLab" class="avlab"><i class="rd"></i>LIVE · 讲解中</div></div>
+  <div id="camWin"><div id="cam">
+    <video id="talk" class="clip" src="assets/talk.mp4" data-start="0" data-duration="{DUR}" data-track-index="1" data-has-audio="true" data-volume="1" playsinline></video>
+  </div></div>
+  <div id="fullDeco"><i class="scrim"></i><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br bR"></i></div>
+  <div id="hud"><div class="hl">{hud_ch}</div><div class="hr"><i id="recdot"></i><b>REC</b><span id="tc">00:00:00</span></div></div>
+  <div id="flash"></div>
+  <div id="gx"><i style="top:420px;height:8px"></i><i style="top:610px;height:3px"></i><i style="top:900px;height:14px"></i><i style="top:1180px;height:4px"></i><i style="top:1420px;height:10px"></i><i style="top:1660px;height:3px"></i></div>
+  {chr(10).join(hosts)}
+  {chr(10).join(sounds)}
+</div>
+<script>
+const tl = gsap.timeline({{ paused: true }});
+{chr(10).join(js)}
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>
+"""
+    open(os.path.join(HF, "index.html"), "w").write(doc)
+
+def main():
+    comps = {}
+    bounds = []
+    for i, (cid, st, num, title, *_en) in enumerate(spec.CHAPTERS):
+        a = m(st) if i else 0.0
+        b = m(spec.CHAPTERS[i + 1][1]) if i + 1 < len(spec.CHAPTERS) else DUR
+        comps[cid] = Comp(cid, a, b)
+        bounds.append((cid, a, b))
+    for cd in spec.CARDS:
+        c = comps[cd["ch"]]
+        BUILDERS[cd["kind"]](c, cd)
+    # cards may run past their chapter end: extend host to the latest card end
+    out_bounds = []
+    for cid, a, b in bounds:
+        c = comps[cid]
+        last = b
+        for h in c.html:
+            mm = re.search(r'data-start="([\d.]+)" data-duration="([\d.]+)"', h)
+            if mm: last = max(last, a + float(mm.group(1)) + float(mm.group(2)))
+        out_bounds.append((cid, a, min(DUR, last)))
+        write_comp(c)
+    caps = captions()
+    cap_html(caps)
+    build_root(cam_keys(), out_bounds)
+    print("DUR", DUR, "captions", len(caps), "sfx", len(SFX), "cards", len(spec.CARDS))
+
+main()

@@ -1,0 +1,60 @@
+:root { --lime:#D4FF3A; --red:#FF5A3C; --ink:#0B0C0F; --paper:#F5F3EE; --mute:#8D939B; }
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#0B0C0F; }
+#root { position:relative; width:100%; height:100%; overflow:hidden; font-family:'Noto Sans SC'; }
+
+/* graphic ground (shows wherever the camera window is cropped) */
+#bg { position:absolute; inset:0; background:
+  linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px) 0 0/60px 60px,
+  linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0/60px 60px,
+  linear-gradient(180deg,#101216 0%,#0A0B0E 100%); }
+#bg .glow { position:absolute; left:-200px; top:-260px; width:900px; height:900px; border-radius:50%;
+  background:radial-gradient(circle, rgba(212,255,58,.13), rgba(212,255,58,0) 62%); }
+#bg .glow2 { position:absolute; right:-260px; top:820px; width:900px; height:900px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,90,60,.08), rgba(255,90,60,0) 60%); }
+
+#camWin { position:absolute; inset:0; overflow:hidden; }
+#cam { position:absolute; left:0; top:0; width:1080px; height:1920px; transform-origin:0 0; }
+#talk { position:absolute; left:0; top:0; width:1080px; height:1920px; object-fit:cover; }
+
+/* circular avatar decoration (moved onto the active circle by the timeline) */
+#avDeco { position:absolute; inset:0; pointer-events:none; }
+#avDeco .avgrid { position:absolute; left:0; top:0; width:1080px; height:1920px;
+  background:radial-gradient(circle at 540px 382px, rgba(212,255,58,.12), rgba(212,255,58,0) 380px); }
+#ring { position:absolute; left:340px; top:182px; width:400px; height:400px; border-radius:50%;
+  border:4px solid var(--lime); box-shadow:0 0 40px rgba(212,255,58,.45), inset 0 0 30px rgba(212,255,58,.25); }
+#ringd { position:absolute; left:-24px; top:-24px; width:440px; height:440px; border-radius:50%;
+  border:2px dashed rgba(212,255,58,.55); }
+#ring .ring2 { position:absolute; left:-50px; top:-50px; width:492px; height:492px; border-radius:50%;
+  border:1px solid rgba(245,243,238,.12); }
+#avDeco .avlab { position:absolute; left:440px; width:200px; top:560px; text-align:center; padding:7px 0 6px; border-radius:20px; background:#0B0C0F; border:2px solid var(--lime);
+  font:600 19px 'JetBrains Mono'; letter-spacing:.16em; color:var(--paper); }
+#avDeco .avlab .rd { display:inline-block; width:12px; height:12px; border-radius:50%; background:var(--red);
+  margin-right:12px; vertical-align:middle; box-shadow:0 0 12px var(--red); }
+
+/* FULL decoration: caption scrim + viewfinder brackets */
+#fullDeco { position:absolute; inset:0; pointer-events:none; }
+#fullDeco .scrim { position:absolute; left:0; right:0; top:1020px; height:520px;
+  background:linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.42) 45%, rgba(0,0,0,.18)); }
+#fullDeco .br { position:absolute; width:58px; height:58px; border-color:rgba(245,243,238,.85); border-style:solid; border-width:0; }
+#fullDeco .br.tl { left:54px; top:262px; border-left-width:3px; border-top-width:3px; }
+#fullDeco .br.tr { right:54px; top:262px; border-right-width:3px; border-top-width:3px; }
+#fullDeco .br.bl { left:54px; top:1360px; border-left-width:3px; border-bottom-width:3px; }
+#fullDeco .br.bR { right:54px; top:1360px; border-right-width:3px; border-bottom-width:3px; }
+
+/* HUD */
+#hud { position:absolute; left:60px; right:60px; top:186px; height:44px; display:flex; justify-content:space-between; align-items:center;
+  font-family:'JetBrains Mono'; color:var(--paper); text-shadow:0 1px 8px rgba(0,0,0,.6); }
+#hud .hl { position:relative; width:640px; height:44px; }
+.hch { position:absolute; left:0; top:0; display:flex; align-items:center; gap:14px; opacity:0; padding:4px 16px 4px 4px; border-radius:8px; background:rgba(10,11,14,.55); }
+.hch b { font-weight:700; font-size:22px; color:var(--ink); background:var(--lime); padding:5px 10px 4px; letter-spacing:.08em; text-shadow:none; }
+.hch span { font-family:'Noto Sans SC'; font-weight:700; font-size:26px; letter-spacing:.04em; }
+.hch em { font-style:normal; font-family:'Inter'; font-size:16px; letter-spacing:.2em; color:#A3A9B1; text-transform:uppercase; }
+#hud .hr { display:flex; align-items:center; gap:12px; font-size:22px; letter-spacing:.12em; padding:8px 14px; border-radius:8px; background:rgba(10,11,14,.55); }
+#recdot { display:block; width:14px; height:14px; border-radius:50%; background:var(--red); box-shadow:0 0 12px var(--red); }
+#hud .hr b { font-weight:700; }
+
+/* glitch slices on layout switches */
+#gx { position:absolute; inset:0; pointer-events:none; mix-blend-mode:difference; }
+#gx i { position:absolute; left:0; width:1080px; background:var(--lime); opacity:0; }
+#flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }

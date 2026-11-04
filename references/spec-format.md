@@ -1,0 +1,96 @@
+# spec.py 写法
+
+`$P/spec.py` 是一个纯 Python 模块。所有时间都填**原片秒数**（看 `src/segs.tsv` 第 2 列），`build.py` 会用 `tmap.m()` 自动换算成剪后时间。新片从 `templates/spec_template.py` 开始写；完整示例见 `templates/spec_example.py`（《演技与票房》）。
+
+富文本标记：`[绿色强调]`、`{红色强调}`。
+
+## 全局表
+
+- `MODES = [(t, "FULL"|"AVATAR"|"PIP_BL"|"PIP_TL"|"PIP_TR"|"PIP_BR"|"GFX"), ...]`。`GFX` 表示不放人，用于标题卡、真实素材和大数字；进出 GFX 一律硬切，不做形变过渡，也不出故障条。：版式时间线，每次切换在 t 时刻开始，过渡 0.62 秒。切点放在句子之间，比对应卡片早约 0.15 秒。
+  - **不要用 `SPLIT`**（上下分屏已经弃用）。写了会被当成 `PIP_BL`。
+  - **转场可以逐个指定**：`(t, "GFX", "flash")`，可选值有 `"hard"`、`"flash"`、`"dip"`、`"glitch"`、`"clean"`。不指定时，生成器会在故障条、干净形变、硬切之间自动轮换。
+  - **人物回镜**：在图解、头像段中间插入 `(t, "FULL"), (t+2.5～4, 原版式)`，选在过渡句或判断句的句首。横跨这段时间的卡片会自动淡出让位，人物回到图解后卡片再回来，不用手动拆卡片。正在搭建的关键图解动画，不要被回镜挡住。
+  - 一条 5～6 分钟的片子：
+    - 图解段落用 AVATAR，3～5 段。
+    - 新闻和大数字用 PIP_BL。
+    - 中等卡片用 PIP_TL / PIP_TR。
+    - 其余是 FULL。
+- `PUNCH = [(t, scale, t_end|None)]`：FULL 版式下的强调推近，用在问句、金句、结尾。
+- `CHAPTERS = [(id, t, "01", "标题"[, "English"])]`：每章生成一个子合成 `compositions/<id>.html`，HUD 左上角显示章节名。
+- `FIX = [(识别文本, 正确文本)]`：按顺序做子串替换，先长后短。
+- `KEYWORDS`：字幕里要标成 lime 色的词，只放真正的核心词（约 20 个以内）。
+
+## CARDS：每张卡一个 dict
+
+公共字段：
+- `ch`：所属章节 id
+- `kind`：卡片类型
+- `t0` / `t1`：卡片在画面上的起止时间
+
+卡片的位置按 `t0` 时刻的版式自动决定。**卡片的 `t0` 到 `t1` 必须完整落在一种版式里**；同一个区域里前后两张卡不能重叠，前一张的 `t1` 要小于等于后一张的 `t0`。
+
+| kind | 用途 | 字段 |
+| --- | --- | --- |
+| `hook` | 开头大字（无底板） | `rows=[{t,text} / {t,stamp}]` |
+| （所有卡片） | 可选 `enter`：`"rise"`、`"wipe"`、`"pop"`、`"slide"`、`"drop"`，指定入场方式；不指定时自动轮换，相邻两张不重复 | |
+| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单、`{t,stamp}` 印章、`{t,big}` 大字 |
+| `news` | 新闻截图卡 | `id`（对应 news.json）, `label`, `hl=[t,...]`（第 i 个时间对应第 i 句高亮） |
+| `pill` / `pill2` | 叠在新闻卡上的数据角标 | `text,t_in` / `items=[(t,标签,值)]` |
+| `stat` | 大数字滚动 + 对比条 | `label,tag,num,suf,t_num,bars={t,label,mult}` |
+| `stat2` | 两根竖柱对比（示意，标注"非等比"） | `label, a=(标签,值,t), b=(标签,值,t)` |
+| `trend` | 折线趋势行 | `label, rows=[{t,name,dir:"up"/"down",note}]` |
+| `question` / `question2` | 故障风问句 / 引导语 + 两行问句 | `text` / `lead=(t,s), q=[(t,s)]` |
+| `chapter` | 章节卡 | `num,title` |
+| `dumbbell` | 两头重、中间细的结构图 | `variant`: `intro`（加 `left_items/right_items/grow_t/thin_t`）、`squeeze`（加 `tags/left_push/right_push`）、`choose`（加 `left_items/right_items/ok_t/mid_t/left_t`） |
+| `ledger` | 账本：两种身份 + 两栏落位 | `up_t,down_t,book_t,skill_t,traffic_t`；可选 `label`, `up=(左,右)`, `down=(左,右)`, `title`, `cols=(左栏,右栏)`, `tokens=(落入左栏,落入右栏)` |
+| `grid` | 100 格命中示意 | `t_one,t_five,t_ok`；可选 `label`, `texts=(引导语HTML, 命中1, 命中5, 印章)` |
+| `swap` | "谁追谁"方向反转 | `rows=[(t,年份,主体,对象,说明)]×2`；可选 `label` |
+| `jobs` | 2×2 职业格 + 价格下行线 | `items=[(t,名称)], t_head, t_foot`；可选 `label`, `head`, `unit`, `foot=(左,右富文本)` |
+| `versus` | 左右两栏对照（AVATAR 版式下） | `left/right=[(t,s)], right_t, left_foot/right_foot=(t,s)`；可选 `label`, `heads=((左标题,左副标),(右标题,右副标))` |
+| `titlecard` | 章节或主题标题卡（放在 GFX 段） | `kicker`, `title`（可以用 [强调]）, `en`；可选 `bg="media:<名字>"` |
+| `media` | 真实照片放进媒体窗口 | `src`（`hf/assets/media` 里的文件名，不带扩展名）；可选 `lower=(中文名,英文名,身份)`, `title`, `en`, `credit`, `push`, `drift`, `band=(top,h)`, `mono`（黑白纪实）, `pos`（取景位置，竖构图照片默认 "50% 22%"） |
+| `number` | 大数字滚动 | `value`（如 "78"）, `unit`, `label`, `en`；可选 `prefix`, `t_in` |
+| `behind` | 冷开场 / 钩子：巨大关键词压在人物后面（人物抠像缩小放在底部，背景转黑白） | `src`, `words`（列表，可以用 [强调]）；可选 `lower`, `person`（人物宽度占比，默认 0.8）, `pos`, `mono` |
+| `montage` | 一句话一个镜头的真实素材蒙太奇 | `t0`, `t1`, `items=[(t, src[, credit[, pos]])]`；可选 `band`, `mono` |
+| `cascade` | 资料快速翻阅（真实截图快速叠放） | `t0`, `t1`, `items=[(t, "assets/...png"[, 说明])]` |
+| `dip` | 淡入黑场，段落之间的停顿 | `t0`, `t1`（总长 0.6～1 秒） |
+| `place` | Vlog 地点标签 | `place`；可选 `en`, `time` |
+| `quote` | 原话引用卡 | `text`, `who`；可选 `src`（人物照片，自动转黑白并压暗） |
+| `finale` | 结尾逐句大字 + 结尾卡（`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
+
+可选字段不写时，用的是第一条片子《演技与票房》的文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。
+
+卡片位置由分区决定，不写坐标：
+- FULL 区：底边对齐到 1226，最高不超过 930。
+- PIP_BL / PIP_BR：在 250～1166 之间居中，放大 1.1 倍；新闻截图窗口高 620。
+- AVATAR、PIP_TL / PIP_TR：在约 600～1226 之间居中；新闻截图窗口高 400。
+- 数据角标（pill / pill2）自动放在当前内容区的右下部分。
+
+内容太高就会越界，要拆卡或用更紧凑的行。
+
+## 节奏经验
+
+- 以 5～6 分钟口播为准：约 35～40 张卡，平均每 8～10 秒一个视觉变化，每 2～4 秒有一次小动作（逐行出现或高亮）。
+- 一张卡对应一句话的核心意思；字幕已经有的整句话，卡片只放关键词或数字，不要把字幕再抄一遍。
+- 数字卡只用查证过的数字。查不到出处的，只写方向（"大幅下滑 / 快速增长"）。
+
+## 风格与声音开关
+
+```python
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard")
+# preset: "explainer" | "vlog"（vlog 隐藏数据 HUD）；captions: "clean" | "keyword" | "vlog"（关键词黄色并放大）
+# cut: "hard" | "flash"（进出 GFX 时白闪一下）
+THEME = dict(accent="#D4FF3A")   # 按题材换强调色：战争、风险用红 #FF3B2F，科技用蓝 #3AA8FF，钱用金 #F5C542   # 默认值。captions 可改为 "keyword"（关键词上色）；sfx 可改为 "dense"（每张卡都出声，旧风格）
+BGM = dict(src="assets/bgm/track.mp3", volume=0.12, start=0)   # 配乐，必须有；start 用来跳过乐曲开头的弱起部分
+```
+
+## 节奏目标（pace.py 检查）
+
+| 指标 | 口播打法 | Vlog |
+| --- | --- | --- |
+| 死区：全屏口播 | 不超过 6 秒没有新事件（推近、卡片行都算） | 同左 |
+| 死区：图解 / 头像 / GFX | 不超过 2.5 秒，最多容忍 8 秒 | 不超过 4 秒 |
+| 人物离开全屏的最长时间 | 不超过 15 秒；图解正在搭建时可以放宽到 25 秒 | 不适用 |
+| 事件密度 | 每分钟 30 次以上（她的画面变化率实测是每分钟 50～90 次，但那包含素材自身的运动） | — |
+
+pace.py 只统计离散事件，不统计推镜和素材本身的运动，所以数字会比实测帧差偏低，看趋势即可。
