@@ -4,7 +4,7 @@ usage: python3 -I fit_clip.py <clip>          (after `source env.sh`)
   landscape with a person      -> reframe: a true 9:16 crop that follows the face (median position, eased)
   landscape scene, no person   -> 'window': the full frame in the middle over a near-black, heavily blurred,
                                   vignetted version of itself (never a recognisable blown-up blur)
-User 2026-11-03: a bright, zoomed blur fill around a landscape clip looks cheap; benchmark-grade edits reframe."""
+A bright, zoomed blur fill around a landscape clip looks cheap; benchmark-grade edits reframe."""
 import json, os, subprocess, sys, statistics
 
 clip = sys.argv[1]

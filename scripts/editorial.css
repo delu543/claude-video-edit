@@ -1,6 +1,5 @@
-/* ===== Channel look "editorial" (v2.0, 2026-11-04): the same in every video =====
-   User: "整体风格每次还是要保持差不多的" / "像原来那种简单的蓝色激光条、简单的几何画法类元素…显得太像 AI 剪辑了。
-   你还是需要一些参考，比如数码类、苹果公司广告，或者像我给你的对标视频那样".
+/* ===== Channel look "editorial": the same in every video =====
+   One consistent channel look (not a different style per topic), with richer components than flat shapes.
    Reference: product-film / Apple-ad finish and the benchmark's glass + metal. Near-black ground with soft light,
    frosted-glass cards, bright metallic sans titles, ONE accent (gold) used sparingly, hairlines instead of neon.
    No scan lines, corner ticks, viewfinder brackets, glitch slices or glowing bars. Appended after root.css / cards.css. */
@@ -99,10 +98,10 @@ em.l, .l { color:var(--gold); } em.r, .r { color:var(--coral); }
 .bh-w .c.l { color:var(--gold) !important; }
 
 /* cards under a top avatar sit in a tall field: read them larger (the field is 600-1226) */
-/* no zoom: a card keeps >= 90 px side margins (user 2026-11-04: text crowding the frame edges reads badly) */
+/* no zoom: a card keeps >= 90 px side margins (text crowding the frame edges reads badly) */
 .z-AVATAR > .card.glass, .z-PIP_TL > .card.glass, .z-PIP_TR > .card.glass { padding:34px 40px 38px !important; }
 
-/* ---- card material v2: a lit glass slab, not a flat panel (user 2026-11-04: "过于扁平…加一点阴影或微 3D") ---- */
+/* ---- card material: a lit glass slab with layered shadow and a little depth, not a flat panel ---- */
 .card.glass { background:
     radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.10), rgba(255,255,255,0) 55%),
     linear-gradient(165deg, rgba(62,62,70,.62) 0%, rgba(30,30,35,.78) 48%, rgba(16,16,19,.86) 100%) !important;

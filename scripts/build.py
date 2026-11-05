@@ -39,7 +39,7 @@ CIRCLES = {
     "PIP_TL": (186, 408, 140),        # top-left corner: content below it
     "PIP_TR": (894, 408, 140),        # top-right corner
 }
-LEGACY = {"SPLIT": "PIP_BL"}          # user 2026-11-03: never split the frame top/bottom
+LEGACY = {"SPLIT": "PIP_BL"}          # never split the frame top/bottom
 def is_circle(md): return md in CIRCLES
 # GFX = no speaker at all (title cards, real-footage montage): hard cut in and out
 STYLE = dict(preset="explainer", captions="clean", sfx="music-led")   # benchmark 2026-11: plain captions, music-led sound
@@ -48,7 +48,7 @@ STYLE.update(getattr(spec, "STYLE", {}))
 # "editorial" = v2.0 default after the user's 2026-11-04 note ("Claude 这种机械风太强"): none of that chrome,
 # a topic tag with a countdown (benchmark vertical), and the project's own art in scenes.py + styles/look.css
 EDITORIAL = STYLE.get("package", "editorial") == "editorial"
-# editorial frame plan: use the whole 9:16 height (user 2026-11-04: "只有中间 1/3 或者一半被用上了，上下空那么多").
+# editorial frame plan: use the whole 9:16 height, not just the middle third.
 # Avatar, content and caption spread over ~280-1510; only the platform's own text area at the bottom stays free.
 if EDITORIAL:
     CIRCLES.update(AVATAR=(540, 470, 186), PIP_TL=(190, 420, 140), PIP_TR=(890, 420, 140))
@@ -237,7 +237,7 @@ ENTERS_ED = {
 }
 _enter_i = [0]; _last_enter = [None]
 def pick_enter(card):
-    """variety by default (user 2026-11-03: never one fixed treatment); card['enter'] pins one"""
+    """variety by default (never one fixed treatment); card['enter'] pins one"""
     want = (card or {}).get("enter") if isinstance(card, dict) else None
     if EDITORIAL:
         k = want if want in ENTERS_ED else ["rise", "tiltL", "rise", "tiltR"][_enter_i[0] % 4]
@@ -971,7 +971,7 @@ def build_dip(c, cd):
 
 
 # ---------------------------------------------------------------- editorial list card + mini charts (v2.0)
-# User 2026-11-04 on the v1 cards: "质感不够好、过于扁平、排版不够好，同时 AI 感和几何感太强". So: numbered rows with
+# Cards must match the real-footage sections in finish, not fall back to flat geometric panels: numbered rows with
 # real type hierarchy, hairline dividers, a brush-stroke strike instead of a ruler bar, a conclusion plate instead of
 # a rotated outline stamp, area charts with an end marker instead of bare polylines; depth from layered shadows.
 BRUSH = ('<svg class="eb-brush" viewBox="0 0 200 16" preserveAspectRatio="none"><path d="M2,9.5 C30,7.2 70,8.6 110,6.9 '

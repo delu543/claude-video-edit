@@ -18,8 +18,7 @@ def ranges(cps):
     out.append((s, p))
     return ",".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in out)
 total = 0
-# sans for captions and labels; serif (Noto Serif SC, OFL) for editorial titles: v2.0, user 2026-11-04 asked for less
-# machine-like design, and a project uses it with font-family:'Noto Serif SC'
+# sans for captions and labels; serif (Noto Serif SC, OFL) only when a project uses font-family:'Noto Serif SC'
 FAMILIES = [("Noto Sans SC", "noto-sans-sc", "nsc", (500, 600, 700, 800, 900))]
 if "Noto Serif SC" in text_css:
     FAMILIES.append(("Noto Serif SC", "noto-serif-sc", "nss", (600, 900)))

@@ -4,10 +4,6 @@
 
 这个仓库是一个 **Claude Code Skill**（`talking-head-autoedit`）。装好以后，在 Claude Code 里说一句「帮我剪这个视频 /路径/原片.MOV」，Claude 会按这里写好的流程，从转录一直做到渲染、测量和交付说明。不需要读过任何之前的对话：所有规则、组件、检查和踩过的坑都在仓库里。
 
-![信息卡片与图表](docs/img/cards.png)
-
-![标题卡](docs/img/titlecards.png)
-
 ---
 
 ## 目录
@@ -102,7 +98,7 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 4. 渲染（5 分钟的片子约 20 分钟）并测响度；
 5. 交给你成片和 `交付说明.md`。
 
-中途你随时可以看截图提意见；提过的要求请让 Claude 写进 `references/requirements.md`，以后每条片子都会遵守。想自己预览或微调，可以 `npx hyperframes preview --background` 打开 Studio。
+中途你随时可以看截图提意见；提过的要求请让 Claude 整理进 `references/requirements.md`，以后每条片子都会遵守。想自己预览或微调，可以 `npx hyperframes preview --background` 打开 Studio。
 
 ## 完整流程
 
@@ -179,28 +175,29 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 所有时间都写**原片秒数**（`src/segs.tsv` 第 2 列），生成器自动换算到剪后的时间轴。最小示例：
 
 ```python
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", package="editorial", tag=("走量", "成长的排除法"))
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", package="editorial", tag=("存钱", "为什么比赚钱难"))
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)
 
-MODES = [(0.0, "FULL"), (4.0, "PIP_TR"), (19.0, "FULL"), (20.0, "GFX"), (23.5, "FULL")]
-PUNCH = [(19.05, 1.14, 20.0)]                       # 全屏时的强调推近
-CHAPTERS = [("c0", 0.0, "00", "陶艺课的实验")]
-FIX = [("陶一克", "陶艺课")]                         # 识别错字 -> 原话
+MODES = [(0.0, "FULL"), (5.0, "PIP_TR"), (14.0, "FULL"), (16.5, "GFX"), (20.0, "FULL"), (31.0, "AVATAR")]
+PUNCH = [(14.2, 1.12, 16.5)]                        # 全屏时的强调推近：(开始, 倍数, 结束)
+CHAPTERS = [("c0", 0.0, "00", "开场"), ("c1", 31.0, "01", "三个原因")]
+FIX = [("存线", "存钱")]                             # 识别错字 -> 原话
 
 CARDS = [
-    dict(ch="c0", kind="clip", t0=4.0, t1=13.3,
-         items=[(4.0, "wheel_center", 0.5), (9.0, "hands_shape", 0.0)],
-         label="一组 · 按[数量]打分", label_t=5.72),
-    dict(ch="c0", kind="titlecard", t0=20.0, t1=23.5, kicker="一个陶艺课实验",
-         title="[做得多]赢了想得多", en="Quantity beats overthinking"),
-    dict(ch="c0", kind="board", t0=24.0, t1=28.0, label="两个致命前提", rows=[
-        dict(t=24.5, text="准确[预判未来]", strike=27.0),
-        dict(t=27.3, stamp="{大多数人 一条都做不到}"),
+    dict(ch="c0", kind="clip", t0=5.0, t1=14.0,
+         items=[(5.0, "shopping", 0.5), (9.2, "phone_pay", 1.0)],
+         label="每一次付款 都[很顺手]", label_t=9.4),
+    dict(ch="c0", kind="titlecard", t0=16.5, t1=20.0, kicker="一个反常识",
+         title="[存钱]比赚钱难", en="Saving is harder than earning"),
+    dict(ch="c1", kind="board", t0=31.0, t1=40.0, label="存不下钱的原因", rows=[
+        dict(t=31.5, text="收入一涨 [开销跟着涨]"),
+        dict(t=34.0, text="以为能记住每一笔", strike=36.5),
+        dict(t=37.5, stamp="{靠意志力 一定会输}"),
     ]),
 ]
 ```
 
-`[金色强调]`、`{红色强调}` 是富文本标记。一条完整的 5 分钟示例在 [`templates/spec_example_v2.py`](templates/spec_example_v2.py)；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
+`[金色强调]`、`{红色强调}` 是富文本标记。每种组件的完整写法见 [`templates/spec_example.py`](templates/spec_example.py)（虚构示例）；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
 
 ## 素材与授权
 
@@ -224,7 +221,7 @@ CARDS = [
 - 人声轨和时间轴长度一致（`pace.py` 的 `ending` 行没有 `!!`）。
 - 讲解段至少 30% 是真实素材，其中一半以上是动态视频。
 - 配乐比人声低 8～10 LU，并做了人声让位。
-- 卡片不贴边、不空着出现；主题标签不压头像；对比柱的高低和数字方向一致。
+- 卡片不贴边、不空着出现；主题标签不压头像；图表的高低和数字方向一致。
 - 渲染后响度 −16～−14 LUFS，峰值 ≤ −1 dB。只说"已测量""已抽帧检查"，不说"已试听"。
 
 ## 常见问题
@@ -236,10 +233,9 @@ CARDS = [
 | HeyGen 登录失败 "could not reach the authorization server" | 代理网络下要 `NODE_USE_ENV_PROXY=1` |
 | HeyGen 搜曲 "token expired" | `npx hyperframes auth refresh` |
 | 开头几十秒字幕是乱码 | Whisper 在长静音或开头会"幻听"；用 `asr.py` 截 10 秒左右的小段重识别，拼回 `asr.json` |
-| 最后一个字被截掉 / 字幕越往后越早 | 旧版粗剪的问题，v1.10 已修；旧工程重跑 `prep.sh` |
+| 最后一个字被截掉 / 字幕越往后越早 | `pace.py` 的 `ending` 行有 `!!` 时，重跑 `prep.sh`（人声轨会按整帧重新生成） |
 | 截图脚本找不到锚点文字 | 锚点要选在同一个文本节点里（链接会拆句）；手机版维基的折叠章节已自动展开 |
 | Mixkit 片子不够长 | build 会警告；用 `rate=0.9` 稍慢，或换一段 `start` |
-| 对比柱画反了 | `stat2` 要写 `heights=(a%, b%)`，和数字方向一致 |
 
 更多在 [`references/pitfalls.md`](references/pitfalls.md)。
 
@@ -249,7 +245,7 @@ CARDS = [
 SKILL.md                    Claude 执行的流程（一页总纲、文档地图、步骤、默认值）
 README.md                   本文件
 references/
-  requirements.md           用户的全部要求和纠正（原话）+ 更新记录 ← 每次开工先读
+  requirements.md           剪辑原则（当前规则）← 每次开工先读
   benchmark-xiaolin.md      对标实测：节奏、版式、声音、组件观察目录
   structure.md              内容地图、全片骨架、钩子、章内节拍
   toolkit.md                每种手法的用法、禁忌、参数
@@ -265,9 +261,9 @@ scripts/
   pace.py snap.py deliver_check.sh                             检查与交付
   face.swift ocr.swift ocrdump.swift seg.swift fit_clip.py     人脸、OCR、抠像、横屏适配
   benchmark/                重新实测对标视频的脚本
-templates/                  spec 模板、两条完整示例、截图配置示例
+templates/                  spec 模板、组件写法示例、截图配置示例
 assets/sfx/                 两条 CC0 音效
-docs/img/                   README 图片
+local/                      （不进仓库）本机的原话记录、真实片子示例、截图
 ```
 
 ## 按自己的频道调整
@@ -276,10 +272,10 @@ docs/img/                   README 图片
 - **某一条片子的微调**：写在工程里的 `styles/look.css`（默认留空）。
 - **非画不可的专业图解**：工程里写 `scenes.py`，spec 用 `kind="scene", fn="函数名"`；每片最多一两个，用同一套颜色字体。
 - **换对标对象**：用 `scripts/benchmark/` 重新实测，更新 `benchmark-xiaolin.md`。
-- **记下新要求**：写进 `references/requirements.md`（原话 + 怎么执行），违反过的加进 `qa-rubric.md` 必过项；踩过的坑写进 `pitfalls.md`。旧外观需要原样重出时，spec 写 `package="hud"`。
+- **记下新要求**：整理成通用规则写进 `references/requirements.md`，违反过的加进 `qa-rubric.md` 必过项，踩过的坑写进 `pitfalls.md`；原话和某条片子的具体经过放本机 `local/`，不进仓库。旧外观需要原样重出时，spec 写 `package="hud"`。
 
 ## 版本与致谢
 
-- 当前版本 v2.0（2026-11）：频道外观、真实动态素材、重做的卡片与图表、竖向铺开的版面、配乐让位。每一版改了什么、为什么改，见 [`references/requirements.md`](references/requirements.md) 的「更新记录」。
+- 修改历史见仓库的提交记录。新的要求整理成规则写进 `references/requirements.md`；原话和具体经过只留在本机的 `local/`。
 - 渲染：[HyperFrames](https://hyperframes.heygen.com)（HeyGen）。转录：[mlx-whisper](https://github.com/ml-explore/mlx-examples)（Whisper large-v3-turbo）。素材：[Mixkit](https://mixkit.co)、[Wikimedia Commons](https://commons.wikimedia.org)。字体：Noto Sans SC / Noto Serif SC（[@fontsource](https://fontsource.org)，SIL OFL）。
 - 本仓库未附开源许可证；第三方素材各自遵循其授权。

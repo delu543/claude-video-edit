@@ -1,6 +1,6 @@
 # spec.py 写法
 
-`$P/spec.py` 是一个纯 Python 模块。所有时间都填**原片秒数**（看 `src/segs.tsv` 第 2 列），`build.py` 会用 `tmap.m()` 自动换算成剪后时间。新片从 `templates/spec_template.py` 开始写；完整示例见 `templates/spec_example.py`（《演技与票房》）。
+`$P/spec.py` 是一个纯 Python 模块。所有时间都填**原片秒数**（看 `src/segs.tsv` 第 2 列），`build.py` 会用 `tmap.m()` 自动换算成剪后时间。新片从 `templates/spec_template.py` 开始写；完整示例见 `templates/spec_example.py`（虚构内容，演示每种组件的写法）。
 
 富文本标记：`[绿色强调]`、`{红色强调}`。
 
@@ -60,7 +60,7 @@
 | `scene` | 项目自己写的专业图解（极少用） | `fn`（`$P/scenes.py` 里的函数名，签名 `fn(c, cd, api)`），其余字段自定 |
 | `finale` | 结尾逐句大字 + 结尾卡（`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
 
-可选字段不写时，用的是第一条片子《演技与票房》的文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。
+可选字段不写时会用旧版默认文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。
 
 卡片位置由分区决定，不写坐标：
 - FULL 区：底边对齐到 1226，最高不超过 930。
@@ -81,7 +81,7 @@
 v2.0 默认：
 
 ```python
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial", tag=("走量", "成长的排除法"))
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial", tag=("主题", "副题"))
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)   # volume 按曲子响度算，见 audio.md
 ```
 

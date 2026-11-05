@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 .DS_Store
+# machine-local notes: full requirement history, real-video example specs, review images (never pushed)
+local/

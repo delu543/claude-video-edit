@@ -7,7 +7,7 @@
 | 层 | 内容 | 目标电平 | 怎么做到 |
 | --- | --- | --- | --- |
 | 人声 | 本人口播 | 整片 −16～−14 LUFS，真峰值 ≤ −1 dB；对标人声约 −18 dB RMS，干净、靠前 | `prep.sh` 两遍 loudnorm（I=−15，TP=−1.5，LRA=9） |
-| 配乐 | 全程铺底 | 比人声低约 8～10 LU，人说话时在人声频段自动让位，停顿和无人画面时回来（v2.0，用户 2026-11-04：配乐太小） | `BGM.volume` = 10^((目标 − 曲子 LUFS)/20)，目标约 −25 LUFS（−18 LUFS 的曲子约 0.42）；`BGM.carve` 0.8，make.sh 自动跑 `/hyperframes-audio` 的 carve；淡入 1.2 秒，淡出在最后一个字前 0.5 秒开始 |
+| 配乐 | 全程铺底 | 比人声低约 8～10 LU，人说话时在人声频段自动让位，停顿和无人画面时回来（固定的低音量听起来像没有配乐） | `BGM.volume` = 10^((目标 − 曲子 LUFS)/20)，目标约 −25 LUFS（−18 LUFS 的曲子约 0.42）；`BGM.carve` 0.8，make.sh 自动跑 `/hyperframes-audio` 的 carve；淡入 1.2 秒，淡出在最后一个字前 0.5 秒开始 |
 | 音效 | 只给大动作 | 每分钟 1～4 个明显的音效（对标科普实测），vlog 6～11 个 | `STYLE["sfx"]="music-led"`（默认） |
 
 **验收**：渲染后跑 `deliver_check.sh`，I 在 −16～−14 LUFS、Peak ≤ −1 dB。只能写"已测量响度"，不能写"已试听"。
@@ -24,7 +24,7 @@
 ## 3. 配乐
 
 - **必须有**（对标里背景乐从头铺到尾）。来源只能是有授权的：HeyGen 曲库、用户自己提供的曲子、明确可商用的库。用户没登录也没给曲子，就不配乐，并在交付说明里写明。**不擅自用本地模型生成配乐。**
-- **HeyGen 登录**（2026-11-03 跑通）：
+- **HeyGen 登录**：
   1. `source $SKILL/scripts/env.sh`（会设 `NODE_USE_ENV_PROXY=1`，否则在代理网络下连不上授权服务器）。
   2. `npx hyperframes auth status`；未登录就在后台运行 `npx hyperframes auth login --device`，它打印一个设备码并等待。
   3. 用内置浏览器打开 `https://app.heygen.com/oauth/device`，把设备码告诉用户；**账号密码由用户自己输入**，代理不代填。

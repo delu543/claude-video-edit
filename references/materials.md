@@ -87,7 +87,7 @@
 
 ## 真实动态视频（v2.0）
 
-用户 2026-11-04："动态视频和真实素材……稍微有点偏少""定制化来源于你的真实素材"。讲解段优先用动态视频，不只用照片推镜。
+每条片子的"定制"来自按内容找的真实素材；讲解段优先用动态视频，不只用照片推镜。
 
 - 来源：Mixkit（`scripts/mixkit.py`）。只用 **Mixkit Stock Video Free License**（商用、个人都可以，不需署名）；**Restricted License 只能个人使用**，脚本自动跳过。Pexels、Pixabay 在本机网络下 403，暂不可用。
 - 流程（在 `$P` 里）：`python3 -I $SKILL/scripts/mixkit.py search "pottery" "basketball" --n 12` → 打开 `src/mixkit/<词>.jpg` 接触表挑片 → `python3 -I $SKILL/scripts/mixkit.py get <id> <名字> [--from 秒] [--dur 秒]`。文件进 `hf/assets/clips/`，授权写进同目录 `CREDITS.json`。

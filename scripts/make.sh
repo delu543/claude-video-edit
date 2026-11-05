@@ -12,7 +12,7 @@ for x in swipe-digital shutter; do [[ -f hf/assets/sfx/$x.mp3 ]] || cp "$SKILL/a
 "$FT_PY" -I "$SKILL/scripts/build.py"            # pass 2: with @font-face
 cd hf && npx hyperframes media-treatment --selector "#talk" --grading '{"preset":"skin-soft","intensity":0.58,"adjust":{"contrast":0.05,"highlights":-0.14,"shadows":0.07,"temperature":0.01,"vibrance":0.03},"details":{"vignette":0.03}}' --apply --json > /dev/null
 # music bed: louder than before, and carved out of the voice's bands wherever the presenter speaks (v2.0,
-# user 2026-11-04: "BGM 声音稍微有点小"). Re-applied on every build because build.py rewrites index.html.
+# a quiet fixed bed reads as "no music"). Re-applied on every build because build.py rewrites index.html.
 if grep -q 'id="bgm"' index.html; then
   [[ -d node_modules/@hyperframes/core ]] || npm i -D @hyperframes/core >/dev/null 2>&1 || echo "!! could not install @hyperframes/core: music not carved"
   CARVE=$(cd "$P" && python3 -I -c "import sys;sys.path.insert(0,'.');import spec;print((getattr(spec,'BGM',{}) or {}).get('carve',0.8))")
