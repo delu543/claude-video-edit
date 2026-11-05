@@ -42,10 +42,13 @@ def walk(x):
 walk(spec.CARDS)
 ev = sorted(set(round(t, 2) for t in ev if 0 <= t <= DUR))
 print(f"duration {DUR/60:.1f} min, visual events {len(ev)}, {len(ev)/(DUR/60):.1f}/min (benchmark element-level 50-90/min)")
+# real moving footage (kind="clip") is never a dead stretch: the picture moves on its own (v2.0)
+LIVE = [(m(cd["t0"]), m(cd["t1"])) for cd in getattr(spec, "CARDS", []) if cd.get("kind") == "clip"]
+def live_cover(a, b): return sum(max(0, min(b, y) - max(a, x)) for x, y in LIVE)
 dead = []
 prev = 0.0
 for t in ev + [DUR]:
-    gap = t - prev
+    gap = t - prev - live_cover(prev, t)
     md = mode_at(prev + 0.01)
     limit = 6.0 if md == "FULL" else 2.5
     if gap > limit:
@@ -139,8 +142,14 @@ if tail is not None:
     elif tail < 0.6: print("  !! the film stops on the last syllable — re-run prep.sh (cuts.py keeps a 1 s tail since v1.10) or TAIL_PAD=1.2")
 
 print("\nvariety:")
-top, n = cnt.most_common(1)[0] if kinds else ("-", 0)
+REAL = {"clip", "media", "montage", "news"}   # real material: the benchmark is mostly this, so it is not capped (v2.0)
+designed = Counter({k: v for k, v in cnt.items() if k not in REAL})
+top, n = designed.most_common(1)[0] if designed else ("-", 0)
 print(f"  card kinds used: {len(cnt)}  ({', '.join(f'{k}×{v}' for k, v in cnt.most_common())})")
+real_share = sum(cnt.get(k, 0) for k in REAL) / max(1, len(kinds))
+print(f"  real material (clip / media / montage / news): {real_share:.0%} of cards (benchmark: most of the off-camera time)")
+if kinds and real_share < 0.3:
+    print("  !! under 30% real material — find footage (mixkit.py) or photos (commons.py) for the facts and examples")
 if kinds and n / len(kinds) > 0.35:
     print(f"  !! '{top}' is {n/len(kinds):.0%} of all cards (limit 35%) — swap some for another treatment from toolkit.md")
 if kinds and cnt.get("board", 0) / len(kinds) > 0.25:
@@ -151,7 +160,7 @@ if close: print(f"  !! {len(close)} punch-ins less than 8 s apart (first at {clo
 run, prev_k = 1, None
 for k in kinds:
     run = run + 1 if k == prev_k else 1
-    if run == 3: print(f"  !! '{k}' three times in a row — vary the treatment")
+    if run == 3 and k not in REAL: print(f"  !! '{k}' three times in a row — vary the treatment")
     prev_k = k
 strong = {"mono": sum(1 for c in spec.CARDS if c.get("mono")), "behind": cnt.get("behind", 0), "titlecard": cnt.get("titlecard", 0),
           "cascade": cnt.get("cascade", 0), "flash cuts": sum(1 for x in spec.MODES if len(x) > 2 and x[2] == "flash"),

@@ -84,3 +84,14 @@
 - 照片署名：自动从 `CREDITS.json` 生成（标题、作者、许可证、页面链接）。
 - 空镜和音效的授权说明。
 - 查证有出入的事实，以及画面上怎么处理的（收敛成方向 / 只用原话）。
+
+## 真实动态视频（v2.0）
+
+用户 2026-11-04："动态视频和真实素材……稍微有点偏少""定制化来源于你的真实素材"。讲解段优先用动态视频，不只用照片推镜。
+
+- 来源：Mixkit（`scripts/mixkit.py`）。只用 **Mixkit Stock Video Free License**（商用、个人都可以，不需署名）；**Restricted License 只能个人使用**，脚本自动跳过。Pexels、Pixabay 在本机网络下 403，暂不可用。
+- 流程（在 `$P` 里）：`python3 -I $SKILL/scripts/mixkit.py search "pottery" "basketball" --n 12` → 打开 `src/mixkit/<词>.jpg` 接触表挑片 → `python3 -I $SKILL/scripts/mixkit.py get <id> <名字> [--from 秒] [--dur 秒]`。文件进 `hf/assets/clips/`，授权写进同目录 `CREDITS.json`。
+- 搜索用英文、具体的动作词（"pottery wheel" 比 "art" 好）；一个镜头只配一句话，1.5～4 秒；同一条片子里同一段素材不要重复超过两次（可以用不同的 `start` 取不同段落）。
+- 免费片最大 720p：放在横向素材窗口里（PIP_TR 的 620～1300），不要裁成竖屏全屏。
+- 片子比需要的短时，build.py 会警告；用 `rate=0.9` 稍微放慢，或换一段。
+- 人物照片和事件照片仍然用 `commons.py`；原文截图用 `crop.cjs`（手机版维基百科的折叠章节已自动展开）。

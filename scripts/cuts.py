@@ -24,9 +24,10 @@ if head_sil: START = max(START, head_sil[1] - LEAD)   # Whisper starts early: be
 # then keep a full beat after it. The pause after the last word is never compressed (it used to be, and both
 # 2026-11-03 films stopped on the last syllable, which plays as "cut off before the sentence was finished").
 TAIL = float(os.environ.get("TAIL_PAD", 1.5 if VLOG else 1.0))
-last = words[-1]["end"]
-# first silence that swallows the last word's end or starts after it; none -> the voice runs to the end of the file
-tail_sil = next(((a, b) for a, b in sil if b > last), None)
+last, last_start = words[-1]["end"], words[-1]["start"]
+# first silence that swallows the last word's end or starts after the last word began (Whisper often stretches
+# the final word over the closing silence: "谢谢大家" ended at 315.84 s, the voice stopped at 314.82 s)
+tail_sil = next(((a, b) for a, b in sil if a < last < b or a >= last_start), None)
 speech_end = tail_sil[0] if tail_sil else DURATION
 END = min(DURATION, speech_end + TAIL)
 if tail_sil and tail_sil[1] < END:                # another sound (reaching for the camera) starts inside the tail

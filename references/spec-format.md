@@ -56,6 +56,8 @@
 | `dip` | 淡入黑场，段落之间的停顿 | `t0`, `t1`（总长 0.6～1 秒） |
 | `place` | Vlog 地点标签 | `place`；可选 `en`, `time` |
 | `quote` | 原话引用卡 | `text`, `who`；可选 `src`（人物照片，自动转黑白并压暗） |
+| `clip` | 真实动态视频放进素材窗口（v2.0） | `src` + `start`，或 `items=[(t, 名字, 起始秒[, 取景])]` 按话切换；可选 `label`（窗口下部的字，可用 [强调]）、`label_t`（标签出现的时间）、`rate`（0.9 稍慢）、`band=(top,h)`、`credit=False` |
+| `scene` | 项目自己写的专业图解（极少用） | `fn`（`$P/scenes.py` 里的函数名，签名 `fn(c, cd, api)`），其余字段自定 |
 | `finale` | 结尾逐句大字 + 结尾卡（`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
 
 可选字段不写时，用的是第一条片子《演技与票房》的文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。
@@ -75,6 +77,18 @@
 - 数字卡只用查证过的数字。查不到出处的，只写方向（"大幅下滑 / 快速增长"）。
 
 ## 风格与声音开关
+
+v2.0 默认：
+
+```python
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial", tag=("走量", "成长的排除法"))
+BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)   # volume 按曲子响度算，见 audio.md
+```
+
+- `package`：`"editorial"`（频道外观，默认）或 `"hud"`（旧的数码外观，只为旧片原样重出）。editorial 下强调色默认金色，`THEME` 一般不写。
+- `tag`：左上主题标签（主题、副题）+ 剩余时间；AVATAR、PIP_TL、GFX 时自动隐藏。
+
+以下是旧版说明：
 
 ```python
 STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard")

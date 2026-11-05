@@ -24,6 +24,8 @@
 
 ## 3. 位置（按版式自动）
 
+editorial 包（v2.0 默认）：FULL 1240、AVATAR 1440、PIP_TL / PIP_TR 1360、PIP_BL / PIP_BR 1182、GFX 1330（竖向铺开，见 design-system.md 第 0 节）。下表是 hud 包的位置。
+
 | 版式 | 字幕 top（px） | 为什么 |
 | --- | --- | --- |
 | FULL | 1240 | 在胸口卡片区（930～1226）下面 |

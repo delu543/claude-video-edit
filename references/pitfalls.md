@@ -50,3 +50,11 @@
 - **`npx hyperframes media-use resolve --doctor`** 会提示"heygen not found"，那是旧的检查项，不影响用 HyperFrames 登录检索曲库；以 `bgm.mjs` 实际能否列出候选为准。
 - **成片最后一个字被截掉 / 字幕越到后面越早**（v1.10 修复）：旧版 `render_talk.py` 按浮点秒数裁段，concat 补齐音频，人声轨每段多几毫秒，5 分钟累积约 0.55 秒；成片按 keeps.json 的长度结束，最后的字就没了。旧版 `cuts.py` 还会把最后一个字后面的停顿也压缩掉。现在按整帧裁、句尾留 1 秒。`pace.py` 的 `ending` 行会报：`talk.mp4 is X s but keeps.json adds up to Y s` 或 `the voice is still talking when the film ends`。旧项目只能重跑 `prep.sh`。
 - **Whisper 的最后一个词时间不准**：常常比真实声音早结束或晚结束几十到几百毫秒。判断句尾以静音表为准（`cuts.py` 已这样做），不要直接用 `words[-1]["end"]` 加固定余量。
+- **整片人像变黑（只剩底色和字幕）**（v2.0）：页面级样式（`html, body`、`#bg` 的背景）被放进了章节子合成，子合成的不透明背景盖住了人像。editorial.css 以 `/* ==== CARDS:` 为界，上半只进根页面、下半只进子合成；新加样式时放对位置。排查办法：同一页面只换子合成，看人像是否出现。
+- **`npx hyperframes check` 报几十个音频错误**：多半是没先 `source env.sh`，ffprobe 不在 PATH 上。
+- **卡片空着等第一行**：版式先切过去、卡片先落下，第一行一两秒后才出来，画面像占位符。build.py 已让列表卡在第一行前 0.2 秒落下；版式切换也要对齐到卡片，不要提前。
+- **主题标签压住头像**：AVATAR、PIP_TL 的头像在顶部居中或左上，和左上的主题标签重叠；build.py 已在这两种版式下自动隐藏标签。
+- **卡片贴边、上下大片空白**：为了放大把卡片 zoom 到 1.16，左右只剩十几像素，内容都挤在中间三分之一；改为固定 900 宽 + 竖向铺开的版面（见 design-system / build.py 的 CIRCLES、BAND、CAP_TOP）。
+- **Mixkit 的 Restricted License 只能个人使用**：页面写 "for personal use only" 的片子不能用在要变现的账号里；`mixkit.py` 已自动跳过。免费可商用的最大只有 720p，所以放在横向素材窗口里，不要裁成竖屏全屏放大。
+- **手机版维基百科找不到锚点文字**：后面的章节默认折叠（`hidden`），`crop.cjs` 已展开；锚点和高亮仍要选在同一个文本节点里（链接会把句子拆开）。
+- **Whisper 把最后一句拖进静音**：例如"谢谢大家"标到 315.84 秒，实际 314.82 秒就停了。cuts.py 以"最后一个词开始之后的第一段静音"为准。

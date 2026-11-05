@@ -21,6 +21,9 @@ const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
           if (s.position === 'fixed' || s.position === 'sticky') el.remove();
         }
         for (const sel of (c.remove || [])) document.querySelectorAll(sel).forEach(e => e.remove());
+        // mobile Wikipedia folds every section after the lead: open them so their text can be found and shot
+        document.querySelectorAll('[hidden]').forEach(e => e.removeAttribute('hidden'));
+        document.querySelectorAll('.collapsible-block, .mf-section-1, [class*="mf-section-"]').forEach(e => { e.style.display = 'block'; e.classList.add('open-block'); });
         if (document.body) { document.documentElement.style.overflow = 'visible'; document.body.style.overflow = 'visible'; }
         const findRange = (phrase) => {
           const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
