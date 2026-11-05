@@ -37,7 +37,7 @@
 | `news` | 新闻截图卡 | `id`（对应 news.json）, `label`, `hl=[t,...]`（第 i 个时间对应第 i 句高亮） |
 | `pill` / `pill2` | 叠在新闻卡上的数据角标 | `text,t_in` / `items=[(t,标签,值)]` |
 | `stat` | 大数字滚动 + 对比条 | `label,tag,num,suf,t_num,bars={t,label,mult}` |
-| `stat2` | 两根竖柱对比（示意，标注"非等比"） | `label, a=(标签,值,t), b=(标签,值,t)` |
+| `stat2` | 两根竖柱对比（示意，标注"非等比"） | `label, a=(标签,值,t), b=(标签,值,t)`；**`heights=(a%, b%)` 必须和数字的大小方向一致**（默认 (100, 22) 是"b 远小于 a"；b 更大时写如 (12, 100)） |
 | `trend` | 折线趋势行 | `label, rows=[{t,name,dir:"up"/"down",note}]` |
 | `question` / `question2` | 故障风问句 / 引导语 + 两行问句 | `text` / `lead=(t,s), q=[(t,s)]` |
 | `chapter` | 章节卡 | `num,title` |

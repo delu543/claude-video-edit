@@ -418,10 +418,13 @@ def build_stat2(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     ida, idb, ba, bb = c.uid("a"), c.uid("b"), c.uid("ba"), c.uid("bb")
     (la, va, ta), (lb_, vb, tb) = cd["a"], cd["b"]
+    # bar heights in % of the track. Default (100, 22) is the first film's "b is far smaller"; a "b is far
+    # bigger" comparison MUST pass heights=(12, 100) or the picture contradicts the numbers (2026-11-05)
+    ha, hb = cd.get("heights", (100, 22))
     inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>'
              '<div class="vb">'
-             f'<div class="vbc"><div id="{ida}" class="vbv">{va}</div><div class="vbt"><i id="{ba}" class="vbb g"></i></div><div class="vbl">{la}</div></div>'
-             f'<div class="vbc"><div id="{idb}" class="vbv r">{vb}</div><div class="vbt"><i id="{bb}" class="vbb r" style="height:22%"></i></div><div class="vbl">{lb_}</div></div>'
+             f'<div class="vbc"><div id="{ida}" class="vbv">{va}</div><div class="vbt"><i id="{ba}" class="vbb g" style="height:{ha}%"></i></div><div class="vbl">{la}</div></div>'
+             f'<div class="vbc"><div id="{idb}" class="vbv r">{vb}</div><div class="vbt"><i id="{bb}" class="vbb r" style="height:{hb}%"></i></div><div class="vbl">{lb_}</div></div>'
              '<div class="vbn">示意 · 非等比</div></div>')
     wrap_card(c, cd, a, b, inner)
     c.js.append(f"tl.fromTo('#{ba}',{{scaleY:0}},{{scaleY:1,duration:1.4,ease:'expo.out'}},{c.L(a)+0.35});")

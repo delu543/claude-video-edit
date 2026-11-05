@@ -49,6 +49,8 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 ## 依赖
 
+**新电脑先跑一次** `zsh $SKILL/scripts/setup.sh`（装 ffmpeg、HyperFrames skills、mlx-whisper 与模型、字体、Chromium，编译 Swift 小工具），再 `setup.sh --check` 确认 `All set.`。某台电脑的工具路径特殊时写进 `~/.config/talking-head-autoedit/env.local.sh`，不改 `env.sh`。安装说明和整体介绍见仓库的 `README.md`。
+
 - `/hyperframes`：合成与渲染规范。先按它的规则读 `hyperframes-core`；动手写 HTML 或改脚本时还要读它的 `references/captions.md`、`overlays.md`、`sound.md`。
 - `/media-use`：音效、配乐、调色；`/hyperframes-audio`：配乐包络、人声压缩。
 

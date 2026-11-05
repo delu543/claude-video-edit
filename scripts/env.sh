@@ -5,11 +5,14 @@
 SKILL="${SKILL:-${0:A:h:h}}"
 CACHE="${THAE_CACHE:-$HOME/.cache/talking-head-autoedit}"
 mkdir -p "$CACHE/bin"
+# machine-local overrides (tool paths that only exist on one computer); never committed
+LOCAL_ENV="${THAE_LOCAL_ENV:-$HOME/.config/talking-head-autoedit/env.local.sh}"
+[[ -f "$LOCAL_ENV" ]] && source "$LOCAL_ENV"
 
 # ffmpeg + ffprobe (HyperFrames render/audio checks need both on PATH)
 if [[ -z "$FFBIN" ]]; then
   if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then FFBIN="$(dirname "$(command -v ffmpeg)")"
-  elif [[ -x "/Users/a543/Documents/ChatGPT/AI数字人项目/product/数字人工作流/.runtime/bin/ffprobe" ]]; then FFBIN="/Users/a543/Documents/ChatGPT/AI数字人项目/product/数字人工作流/.runtime/bin"
+  elif [[ -x /opt/homebrew/bin/ffprobe ]]; then FFBIN=/opt/homebrew/bin
   else echo "!! ffmpeg/ffprobe not found: install with brew install ffmpeg, or export FFBIN=<dir>" >&2; fi
 fi
 export FFBIN; export PATH="$FFBIN:$PATH"
@@ -22,15 +25,14 @@ export MEDIA_USE_AUDIO="${MEDIA_USE_AUDIO:-$HOME/.claude/skills/media-use/audio/
 
 # Python with mlx-whisper (Apple-silicon local ASR)
 if [[ -z "$ASR_PY" ]]; then
-  for p in "$CACHE/asr-venv/bin/python" "/Users/a543/Documents/转录平台/.codex/task-state/20260904-1740-xuesheng-course-archive/asr-env/bin/python"; do
-    [[ -x "$p" ]] && "$p" -c "import mlx_whisper" 2>/dev/null && { ASR_PY="$p"; break; }
-  done
+  p="$CACHE/asr-venv/bin/python"
+  if [[ -x "$p" ]] && "$p" -c "import mlx_whisper" 2>/dev/null; then ASR_PY="$p"
+  else echo "!! mlx-whisper not found: run zsh $SKILL/scripts/setup.sh (or export ASR_PY=<python with mlx_whisper>)" >&2; fi
 fi
 export ASR_PY
 # whisper large-v3-turbo weights (MLX). Falls back to the HF repo id (downloads once).
 if [[ -z "$WHISPER_MODEL" ]]; then
-  WHISPER_MODEL="/Users/a543/Documents/转录平台/.codex/task-state/20260904-1740-xuesheng-course-archive/models/whisper-large-v3-turbo"
-  [[ -d "$WHISPER_MODEL" ]] || WHISPER_MODEL="mlx-community/whisper-large-v3-turbo"
+  WHISPER_MODEL="mlx-community/whisper-large-v3-turbo"   # Hugging Face repo id; setup.sh downloads it once
 fi
 export WHISPER_MODEL
 
@@ -49,7 +51,7 @@ if [[ -z "$PW_CHROME" ]]; then
 fi
 export PW_CHROME
 if [[ -z "$PW_CORE" ]]; then
-  PW_CORE="$(ls -d "$HOME"/.npm/_npx/*/node_modules/playwright-core 2>/dev/null | head -1)"
+  PW_CORE="$(ls -d "$CACHE"/node/node_modules/playwright-core "$HOME"/.npm/_npx/*/node_modules/playwright-core 2>/dev/null | head -1)"
 fi
 export PW_CORE
 
