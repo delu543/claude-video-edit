@@ -21,6 +21,7 @@
 - **转录幻觉**：Whisper 偶尔在开头或长静音处重复同一句、漏掉一大段，甚至输出乱码。通读 `segs.tsv` 时看有没有连续重复和时间空洞；用 `asr.py` 把那一段按 5～10 秒小段重识别（可加 `initial_prompt` 写专名），把词级结果拼回 `src/asr.json`（原文件备份为 `asr_orig.json`），再重新生成 `segs.tsv`。
 - **句尾判断**：Whisper 的最后一个词时间不准，常常拖进结尾的静音里。`cuts.py` 以"最后一个词开始之后的第一段静音"为人声结束点，句尾停顿不压缩、留约 1 秒；不要用 `words[-1]["end"]` 加固定余量。
 - **人声轨和时间轴必须等长**：按浮点秒数裁段会多带帧，累积后字幕越来越早、片尾截字。`render_talk.py` 按整帧和对应样本数裁；`pace.py` 的 `ending` 行会核对，有 `!!` 就重跑 `prep.sh`。
+- **"拖长的字"多半是停顿**：Whisper 常把字后面的静音算进这个字（一个字标出 0.7～1.3 秒）。写 `DROPS` 前先看能量包络（10～20 ms 一格的 dB），中间低于 −40 dB 的是停顿，交给停顿规则；真正的口误要重识别那几秒确认。切点只在 ±0.1 秒内找最近的低谷，搜得太宽会切进下一个字。
 - **原片在 SD 卡上**：卡被拔出后路径失效；`prep.sh` 生成的 `src/main.mp4` 是全分辨率代理，后续都用它。
 
 ## 素材
@@ -44,6 +45,9 @@
   - 对同一个全局元素多次 `fromTo` 时加 `immediateRender:false`，否则起始值会提前盖住之前的画面。
   - 不对 letterSpacing、width 这类排版属性做补间，用 transform。
   - 中文字体必须有 `@font-face`（`fonts.py` 生成，只打包用到的字）。
+- **渐变字发灰**：`background-clip:text` 的字会被父元素继承来的 `text-shadow` 盖住（阴影画在渐变上面），金字变成暗土色。渐变字一律 `text-shadow:none`，用 `filter: drop-shadow()`。
+- **SVG 笔刷落在基线上**：行内 `<svg>` 会按文字基线排，删除线变成下划线。笔刷 svg 必须 `display:block`，放在绝对定位、按字高居中的盒子里。
+- **同色强调**：`[强调]` 默认是金色；放进金色结论条、金色药丸里就看不见了。editorial.css 已给这些底色改成深色反白小块；新做的彩色底组件也要加同样的规则，并用 `check --at $(cat check_at.txt)` 查。
 - **镜头关键帧**：时间步进必须保证前进，否则事件点太近时会死循环。
 - **媒体铺底**：不用 CSS blur，由 build.py 用 PIL 预生成，所以生成要用 `$FT_PY`（make.sh 已如此）。
 - **组件写法**：`kv` 左边、`versus` 的 `left_foot` / `right_foot` 不解析 `[强调]`；`versus` 要写 `label`；`question2` 的引导语和问句之间不要空 2 秒以上；`stat2` 必须按数字方向写 `heights`。
@@ -61,6 +65,7 @@
 ## 渲染与检查
 
 - **先 `source scripts/env.sh`**：否则 ffmpeg / ffprobe 不在 PATH 上，`hyperframes check` 会报几十个假的音频错误，渲染的混音也会失败。
+- **CLI 版本**：裸 `npx hyperframes` 会去拉 npm 上的最新版；新版刚发布、安装包还没就位时会 404，渲染直接失败。渲染、检查用工程 `package.json` 里锁定的版本：`npx --yes hyperframes@<锁定版本> render …`（或 `npm run render -- …`）。
 - **渲染时长**：5 分钟左右的片子约 20 分钟（截帧占大头），放后台跑；成片约 400～550 MB。
 - **对标采样**：YouTube 同时开多个播放页会加载不出播放器，逐条播放；需要验证码的网站不绕过。
 - **关键词点亮和遮挡检查**：金色那一层叠在白字上，`hyperframes check` 会报 `text_occluded`；build 已在金色扫完后把白字隐藏。自己写类似的叠字效果时也要这样做。

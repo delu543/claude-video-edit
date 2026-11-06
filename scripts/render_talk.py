@@ -13,8 +13,8 @@ for i, (a, b) in enumerate(k):
     # keeps.json by the end and the film (timed from keeps.json) stopped before the last word did
     f0, f1 = round(a * FPS), round(b * FPS)
     parts.append(f"[0:v]trim=start_frame={f0}:end_frame={f1},setpts=N/{FPS}/TB[v{i}];")
-    fo = 0.3 if i == len(k) - 1 else 0.008   # last keep ends on room tone after the final word: fade it, don't click
-    parts.append(f"[1:a]atrim=start_sample={f0 * SPF}:end_sample={f1 * SPF},asetpts=PTS-STARTPTS,afade=t=in:d=0.006,afade=t=out:st={max(0, d - fo):.4f}:d={fo}[a{i}];")
+    fo = 0.3 if i == len(k) - 1 else 0.014   # last keep ends on room tone after the final word: fade it, don't click
+    parts.append(f"[1:a]atrim=start_sample={f0 * SPF}:end_sample={f1 * SPF},asetpts=PTS-STARTPTS,afade=t=in:d=0.012:curve=qsin,afade=t=out:st={max(0, d - fo):.4f}:d={fo}:curve=qsin[a{i}];")
 cat = "".join(f"[v{i}][a{i}]" for i in range(len(k))) + f"concat=n={len(k)}:v=1:a=1[vo][ao0];"
 chain = "[ao0]highpass=f=75,lowpass=f=15000,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,alimiter=limit=0.89[ao]"
 open("src/fc.txt", "w").write("".join(parts) + cat + chain)

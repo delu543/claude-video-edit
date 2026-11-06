@@ -69,9 +69,9 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 1. **准备**（约 3 分钟）：`[RECIPE=vlog] [ASR_PROMPT="<专有名词>"] zsh $SKILL/scripts/prep.sh <原片 | 素材文件夹 | 多个文件> $P`
    - 多段素材按文件名（拍摄时间）排序后合并；竖屏铺满；有人物的横屏按人脸裁成 9:16；没有人物的横屏放进中间窗口，四周近黑模糊底（`fit_clip.py`）。
    - 生成代理、48k 音频、词级转录、静音表、切点、响度处理后的 `hf/assets/talk.mp4`、人脸轨迹和 `src/segs.tsv`（原片时间 / 剪后时间 / 文本）。
-   - 默认去停顿：0.28 秒以上的静音压到 0.14～0.22 秒，不剪口误。
+   - 默认去停顿：0.4 秒以下的换气不剪，更长的按分句 / 整句留 0.26～0.42 秒；口误用 spec 的 `DROPS` 单独剪。
 
-2. **通读转录，修字幕**：按 [captions.md](references/captions.md) 列出错字、专名、口误，写进 spec 的 `FIX`。不确定的用 `asr.py` 截短片段重识别，不要猜。
+2. **通读转录，修字幕**：按 [captions.md](references/captions.md) 列出错字、专名、口误，写进 spec 的 `FIX`。不确定的用 `asr.py` 截短片段重识别，不要猜。说错重来、拖长的语气词写进 `DROPS`（先看能量包络确认不是停顿），然后重跑 `prep.sh`。
 
 3. **查证**：对口播里的每个事实和数字做 WebSearch，结果记进 `$P/plan.md` 的查证表。有出处的用新闻截图支撑；查不到或矛盾的，字幕照原话、卡片收敛（不放大字、不编数字），交付时逐条说明。
 
@@ -85,7 +85,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 7. **节奏自检**：`python3 -I $SKILL/scripts/pace.py`。看每分钟变化数、死区（并列出那段说的话）、人物最长离场（给出可回镜的句首）、三段节奏曲线、变化度（重复手法、占比、强处理次数、`board` 占比、推近间隔、头像位置）。改到没有超过 8 秒的死区、人物最长离场 ≤ 20 秒、变化度没有警告。Vlog 只看死区。最后的 `ending` 行（句尾停顿、人声轨与时间轴是否一致）两种打法都要没有 `!!`；有就重跑 `prep.sh`，不要在 spec 里补。
 
-8. **生成**：`zsh $SKILL/scripts/make.sh $P`（生成工程、打包字体、调色、给配乐做人声让位），然后在 `source env.sh` 之后 `npx hyperframes check --json`，error 必须清零（没 source 时 ffprobe 不在 PATH 上，会报一堆假的音频错误）。
+8. **生成**：`zsh $SKILL/scripts/make.sh $P`（生成工程、打包字体、调色、给配乐做人声让位），然后在 `source env.sh` 之后 `npx hyperframes check --json`，error 必须清零（没 source 时 ffprobe 不在 PATH 上，会报一堆假的音频错误）。再跑一次 `npx hyperframes check --at $(cat check_at.txt)`：在每张卡落定的时刻查对比度和遮挡（金底金字这类问题默认采样抓不到）。
 
 9. **截帧自检**：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](references/qa-rubric.md) 第 C 节和 [pitfalls.md](references/pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
 
@@ -96,7 +96,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 11. **渲染前评分**：按 [qa-rubric.md](references/qa-rubric.md) 打分，必过项全过、总分 ≥ 85 才渲染；分数和扣分项写进 plan.md。
 
-12. **渲染**：先 `npx hyperframes preview --background`，告诉用户可以在 Studio 里继续改；再 `npx hyperframes render -q delivery -o renders/<标题>_v<N>.mp4`（5～6 分钟约 22 分钟，放后台跑）。渲染前先列出全部字幕组，确认没有把词拆成两行（见 pitfalls.md）。渲染完 `zsh $SKILL/scripts/deliver_check.sh <成片>`：响度 −16～−14 LUFS、峰值 ≤ −1 dB，低于 −16 就只调音频增益（视频流复制，不重渲染）；并打开 8 帧拼图看一遍。
+12. **渲染**：先 `npx hyperframes preview --background`，告诉用户可以在 Studio 里继续改；再 `npm run render -- -q delivery -o renders/<标题>_v<N>.mp4`（用工程锁定的 CLI 版本；5～6 分钟约 22 分钟，放后台跑）。渲染前先列出全部字幕组，确认没有把词拆成两行（见 pitfalls.md）。渲染完 `zsh $SKILL/scripts/deliver_check.sh <成片>`：响度 −16～−14 LUFS、峰值 ≤ −1 dB，低于 −16 就只调音频增益（视频流复制，不重渲染）；并打开 8 帧拼图看一遍。
 
 13. **交付**：按 [qa-rubric.md](references/qa-rubric.md) 第 D 节写 `交付说明.md`，连同成片发给用户。只说"已测量""已抽帧检查"，不说"已试听""已上线"。
 
@@ -119,6 +119,8 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 频道外观在 `scripts/editorial.css`，分两半：`/* ==== CARDS:` 以上只进根页面（底色、头像圈、主题标签），以下只进章节子合成（卡片、素材窗口）。**页面级规则（html/body/#bg）绝不能进子合成**：子合成的不透明背景会盖住人像，整片只剩黑底。
 某一条片子的微调写在 `$P/styles/look.css`（默认留空）；要改所有片子的默认风格，直接改 skill 里的文件，并更新 design-system.md。
+文字卡讲到能画出来的概念（信息差、越来越多、变熟、钱散掉）时，给 `board` 卡加 `art=dict(kind=…)`，用 `scripts/motifs.py` 里的小插画；可复用的新插画加进 `motifs.py`。
+
 真正非画不可的专业图解（机制、数据关系）可以写在 `$P/scenes.py`，spec 里用 `kind="scene", fn="函数名"` 调用（函数签名 `fn(c, cd, api)`）；每条片子最多一两个，用频道同一套配色和字体。
 
 ## 改这个 skill

@@ -4,7 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()                      # the edit project dir (holds spec.py, src/, hf/)
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
-from tmap import m, K, VOICE_END
+from tmap import m, K, VOICE_END, dropped
+import motifs
 import spec
 
 HF = os.path.join(ROOT, "hf")
@@ -231,10 +232,10 @@ ENTERS = {
 ENTER_ORDER = ["rise", "wipe", "pop", "slide", "rise", "drop", "wipe"]
 # editorial package: a card arrives like a lit object, tipped back in depth, settling forward (no clip wipes or pops)
 ENTERS_ED = {   # small angles, short blur: a card settles in, it does not fly in
-    "rise":  "{opacity:0,y:44,rotationX:7,transformPerspective:1600,transformOrigin:'50% 100%',filter:'blur(8px)'},{opacity:1,y:0,rotationX:0,filter:'blur(0px)',duration:.8,ease:'power3.out'}",
-    "tiltL": "{opacity:0,x:-36,rotationY:7,transformPerspective:1600,filter:'blur(8px)'},{opacity:1,x:0,rotationY:0,filter:'blur(0px)',duration:.8,ease:'power3.out'}",
-    "tiltR": "{opacity:0,x:36,rotationY:-7,transformPerspective:1600,filter:'blur(8px)'},{opacity:1,x:0,rotationY:0,filter:'blur(0px)',duration:.8,ease:'power3.out'}",
-    "settle": "{opacity:0,scale:.965},{opacity:1,scale:1,duration:.6,ease:'power2.out'}",
+    "rise":  "{opacity:0,y:44,rotationX:7,transformPerspective:1600,transformOrigin:'50% 100%',filter:'blur(8px)'},{opacity:1,y:0,rotationX:0,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
+    "tiltL": "{opacity:0,x:-36,rotationY:7,transformPerspective:1600,filter:'blur(8px)'},{opacity:1,x:0,rotationY:0,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
+    "tiltR": "{opacity:0,x:36,rotationY:-7,transformPerspective:1600,filter:'blur(8px)'},{opacity:1,x:0,rotationY:0,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
+    "settle": "{opacity:0,scale:.965,filter:'blur(4px)'},{opacity:1,scale:1,filter:'blur(0px)',duration:.7,ease:'springFirm'}",
 }
 _enter_i = [0]; _last_enter = [None]
 def pick_enter(card):
@@ -294,6 +295,7 @@ def first_row_t(cd):
     for r in cd.get("rows", []):
         if "t" in r: ts.append(r["t"])
         for ck in r.get("checks", []): ts.append(ck[0])
+    if cd.get("art"): ts.append(cd["art"]["t"])
     return min(ts) if ts else None
 
 def card_span(cd):
@@ -746,21 +748,64 @@ def fit_title(t, cap=140, width=960):
     n = len(re.sub(r"[\[\]{}]", "", t))
     return min(cap, int(width / max(1, n * 1.12)))
 
+def build_media_items(c, cd):
+    """several real photos cut on the words in one band, under one documentary label (e.g. "只要清华北大":
+    Tsinghua's gate on 清华, Peking University's plaque on 北大). items=[(src_t, name[, pos])]"""
+    a, b = m(cd["t0"]), m(cd["t1"])
+    md = mode_at(a + 0.01)
+    top, h = cd.get("band", BAND.get(md, BAND["GFX"]))
+    mid = c.uid("mi")
+    items = cd["items"]
+    parts, creds = [], []
+    for k, it in enumerate(items):
+        name = it[1]; src = os.path.join(MEDIA_DIR, name + ".jpg")
+        if md == "GFX":   # a full-frame fill only when nobody is on screen (it would cover the avatar)
+            parts.append(f'<div id="{mid}-f{k}" class="md-fill" style="background-image:url({blurred_fill(name, src)})"></div>')
+        cr = media_credit(name)
+        if cr: creds.append(cr.replace("图：", ""))
+    parts.append(f'<div class="md-band" style="top:{top}px;height:{h}px">')
+    for k, it in enumerate(items):
+        pos = it[2] if len(it) > 2 else "50% 50%"
+        parts.append(f'<img id="{mid}-i{k}" class="mi-img" src="assets/media/{it[1]}.jpg" style="object-position:{pos}" alt="">')
+    parts.append('<i class="md-vig"></i>')
+    if creds: parts.append(f'<div class="md-cr">{html.escape("图：" + " · ".join(creds))}</div>')
+    parts.append("</div>")
+    if cd.get("label"):
+        lab = rich_kw(c, cd["label"], cd.get("label_t", cd["t0"]))
+        parts.append(f'<div id="{mid}-lb" class="bv-lb" style="top:{top + h - 150}px"><span id="{mid}-lbi" class="bv-li">{lab}</span></div>')
+    c.html.append(f'<div id="{mid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">' + "".join(parts) + "</div>")
+    la, lb = c.L(a), c.L(b)
+    c.js.append(f"tl.fromTo('#{mid}',{{opacity:0}},{{opacity:1,duration:.18,ease:'none'}},{la});")
+    moves = [(1.0, 1.07, 0, -20), (1.08, 1.0, 0, 0), (1.0, 1.06, 0, 20)]
+    for k, it in enumerate(items):
+        t0 = max(a, m(it[0])); t1 = m(items[k + 1][0]) if k + 1 < len(items) else b
+        s0, s1, x0, x1 = moves[k % len(moves)]
+        for el in [f"{mid}-i{k}"] + ([f"{mid}-f{k}"] if md == "GFX" else []):   # hard cut on the word
+            c.js.append(f"tl.set('#{el}',{{opacity:0}},0);")
+            c.js.append(f"tl.set('#{el}',{{opacity:1}},{r2(c.L(t0))});")
+            if k + 1 < len(items): c.js.append(f"tl.set('#{el}',{{opacity:0}},{r2(c.L(t1))});")
+        c.js.append(f"tl.fromTo('#{mid}-i{k}',{{scale:{s0},x:{x0}}},{{scale:{s1},x:{x1},duration:{r2(t1 - t0)},ease:'none',immediateRender:false}},{r2(c.L(t0))});")
+    if cd.get("label"):
+        lt = c.L(m(cd["label_t"])) if "label_t" in cd else la + 0.25
+        c.js.append(f"tl.fromTo('#{mid}-lbi',{{yPercent:110}},{{yPercent:0,duration:.6,ease:'power3.out'}},{r2(lt)});")
+    c.js.append(f"tl.to('#{mid}',{{opacity:0,duration:.16}},{r2(lb-0.17)});")
+
 def build_media(c, cd):
     """real photo in a band (or full frame) over its own blurred fill; slow push; optional title / name tag"""
+    if cd.get("items"): return build_media_items(c, cd)
     a, b = m(cd["t0"]), m(cd["t1"])
     name = cd["src"]
     src = os.path.join(MEDIA_DIR, name + ".jpg")
     md = mode_at(a + 0.01)
     top, h = cd.get("band", BAND.get(md, BAND["GFX"]))
     mid = c.uid("md")
-    fill = blurred_fill(name, src)
+    fill = blurred_fill(name, src) if md == "GFX" or "band" in cd else None   # no full-frame fill over an avatar
     img_src = mono_copy_full(name) if cd.get("mono") else f"assets/media/{name}.jpg"
     pos = cd.get("pos")
     if not pos:   # portrait photo in a landscape window: keep the face (upper third) in frame
         from PIL import Image
         with Image.open(src) as im_: pos = "50% 22%" if im_.height > im_.width else "50% 50%"
-    parts = [f'<div class="md-fill" style="background-image:url({fill})"></div>',
+    parts = [f'<div class="md-fill" style="background-image:url({fill})"></div>' if fill else "",
              f'<div class="md-band" style="top:{top}px;height:{h}px"><img id="{mid}-img" src="{img_src}" style="object-position:{pos}" alt="">'
              f'<i class="md-vig"></i>']
     if cd.get("lower"):
@@ -986,11 +1031,14 @@ def build_dip(c, cd):
 # Cards must match the real-footage sections in finish, not fall back to flat geometric panels: numbered rows with
 # real type hierarchy, hairline dividers, a brush-stroke strike instead of a ruler bar, a conclusion plate instead of
 # a rotated outline stamp, area charts with an end marker instead of bare polylines; depth from layered shadows.
-BRUSH = ('<svg class="eb-brush" viewBox="0 0 200 16" preserveAspectRatio="none"><path d="M2,9.5 C30,7.2 70,8.6 110,6.9 '
-         'C140,5.7 170,6.1 198,4.6 L198,8.4 C168,9.8 142,10.6 110,11.2 C72,11.9 34,12.6 2,13.6 Z"/></svg>')
+BRUSH = ('<svg class="eb-brush" viewBox="0 0 200 24" preserveAspectRatio="none">'
+         '<path d="M3,10.6 C22,8.9 48,9.9 82,8.6 C118,7.3 152,7.9 196,6.4 L198,9.2 L195,12.6 L197,15.4 C160,16.6 122,17.0 84,17.5 '
+         'C52,17.9 26,18.6 4,19.8 L1,16.4 L4,13.6 Z"/>'
+         '<path class="dry" d="M14,7.6 C40,6.6 66,7.0 98,6.0 L99,6.9 C68,7.8 42,7.8 14,8.6 Z"/>'
+         '<path class="dry" d="M112,19.0 C140,18.4 168,17.7 194,17.0 L193,17.9 C168,18.6 140,19.3 112,19.9 Z"/></svg>')
 
 def ed_row_in(c, rid, t):
-    c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,y:26,filter:'blur(8px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.7,ease:'expo.out'}},{c.L(t)});")
+    c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,y:26,filter:'blur(8px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.75,ease:'springFirm'}},{c.L(t)});")
 
 # ---- speech-synced emphasis: a [keyword] lights up when it is said, not when its card lands (less template feel)
 _ASR_CHARS = None
@@ -1002,6 +1050,7 @@ def spoken_at(phrase, after_src, within=8.0):
         r_ = json.load(open(os.path.join(ROOT, "src/asr.json")))
         for sg in r_["segments"]:
             for w in sg.get("words") or []:
+                if dropped(w["start"], w["end"]): continue
                 g = [ch for ch in w["word"].strip() if ch.strip()]
                 for i, ch in enumerate(g):
                     _ASR_CHARS.append((ch, w["start"] + (w["end"] - w["start"]) * i / max(1, len(g))))
@@ -1023,10 +1072,11 @@ def rich_kw(c, text, t_src, lead=0.0):
         ts = ts if ts is not None and ts >= t_src else t_src + 0.5
         lt = r2(c.L(m(ts)) - lead)
         out.append(f'<em class="kw" id="{kid}"><span class="kw-b">{html.escape(w)}</span><span class="kw-m"><span class="kw-g">{html.escape(w)}</span></span><i class="kw-u"></i></em>')
-        c.js.append(f"tl.fromTo('#{kid} .kw-m',{{xPercent:-101}},{{xPercent:0,duration:.45,ease:'power2.out'}},{lt});")
-        c.js.append(f"tl.fromTo('#{kid} .kw-g',{{xPercent:101}},{{xPercent:0,duration:.45,ease:'power2.out'}},{lt});")
-        c.js.append(f"tl.fromTo('#{kid} .kw-u',{{scaleX:0}},{{scaleX:1,duration:.5,ease:'power2.out'}},{r2(lt + 0.08)});")
-        c.js.append(f"tl.set('#{kid} .kw-b',{{opacity:0}},{r2(lt + 0.46)});")   # gold copy now fully over it
+        c.js.append(f"tl.fromTo('#{kid} .kw-m',{{xPercent:-101}},{{xPercent:0,duration:.55,ease:'power3.out'}},{lt});")
+        c.js.append(f"tl.fromTo('#{kid} .kw-g',{{xPercent:101}},{{xPercent:0,duration:.55,ease:'power3.out'}},{lt});")
+        c.js.append(f"tl.fromTo('#{kid} .kw-g',{{backgroundPosition:'160% 0%, 0% 0%'}},{{backgroundPosition:'-60% 0%, 0% 0%',duration:.9,ease:'power1.inOut'}},{r2(lt + 0.3)});")
+        c.js.append(f"tl.fromTo('#{kid} .kw-u',{{scaleX:0}},{{scaleX:1,duration:.6,ease:'expo.out'}},{r2(lt + 0.12)});")
+        c.js.append(f"tl.set('#{kid} .kw-b',{{opacity:0}},{r2(lt + 0.56)});")   # gold copy now fully over it
         pos = mm.end()
     out.append(rich(text[pos:]))
     return "".join(out)
@@ -1046,35 +1096,43 @@ def build_board_ed(c, cd):
                 iid = c.uid("ck")
                 items.append(f'<span id="{iid}" class="eb-chip"><b><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></b>{html.escape(s_)}</span>')
                 c.js.append(f"tl.fromTo('#{iid} path',{{strokeDashoffset:20}},{{strokeDashoffset:0,duration:.35,ease:'power2.out'}},{r2(c.L(m(t)) + 0.2)});")
-                c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:22,scale:.8,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.55,ease:'back.out(2.4)'}},{c.L(m(t))});")
+                c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:22,scale:.8,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.7,ease:'springSoft'}},{c.L(m(t))});")
                 sfx(m(t), "pop", 0.26)
             rows.append(f'<div class="eb-chips">{"".join(items)}</div>')
         elif "stamp" in r:   # the card's conclusion: a lit plate that lands with weight
             warn = "{" in r["stamp"]
             rows.append(f'<div id="{rid}" class="eb-con{" warn" if warn else ""}"><i id="{rid}-rp" class="eb-ripple"></i><i class="eb-ic"></i><b>{rich(r["stamp"].replace("{", "").replace("}", "") if warn else r["stamp"])}</b></div>')
             t_ = c.L(m(r["t"]))   # impact: drops in big, overshoots, the card takes the hit, a ring of light spreads
-            c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,scale:1.32,y:-18,filter:'blur(8px)'}},{{opacity:1,scale:1,y:0,filter:'blur(0px)',duration:.38,ease:'back.out(2.6)'}},{t_});")
+            c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,scale:1.32,y:-18,filter:'blur(8px)'}},{{opacity:1,scale:1,y:0,filter:'blur(0px)',duration:.6,ease:'springPunch'}},{t_});")
             c.js.append(f"tl.fromTo('#{rid}-rp',{{opacity:.75,scale:.7}},{{opacity:0,scale:1.35,duration:.7,ease:'power2.out'}},{r2(t_+0.2)});")
             impacts.append(t_ + 0.2)
             sfx(m(r["t"]), "impact-bass-1", 0.22)
         elif "big" in r:
-            rows.append(f'<div id="{rid}" class="eb-big">{rich_chars(r["big"])}<i id="{rid}-sh" class="eb-shine"></i></div>')
+            # the glint is a copy of the line (a ::after, so checks don't see overlapping text) clipped to its own glyphs: light passes over the letters only (a
+            # blended band over the whole box showed as a grey rectangle on the dark card, 2026-11-05)
+            plain = html.escape(re.sub(r"[\[\]{}]", "", r["big"]))
+            rows.append(f'<div id="{rid}" class="eb-big">{rich_chars(r["big"])}<i id="{rid}-sh" class="eb-shine" data-t="{plain}"></i></div>')
             t_ = c.L(m(r["t"]))   # letters rise like a wave, then a band of light passes over the line
             c.js.append(f"tl.fromTo('#{rid} .c',{{opacity:0,yPercent:60,rotationX:-50,transformPerspective:600,filter:'blur(10px)'}},{{opacity:1,yPercent:0,rotationX:0,filter:'blur(0px)',duration:.7,ease:'expo.out',stagger:.04}},{t_});")
-            c.js.append(f"tl.fromTo('#{rid}-sh',{{xPercent:-120,opacity:1}},{{xPercent:260,opacity:1,duration:1.1,ease:'power2.inOut'}},{r2(t_+0.55)});")
+            c.js.append(f"tl.fromTo('#{rid}-sh',{{'--sx':'160%'}},{{'--sx':'-60%',duration:1.1,ease:'power2.inOut'}},{r2(t_+0.8)});")
             sfx(m(r["t"]), "ping", 0.32)
         else:
             n += 1
             sk = ""
-            if "strike" in r:
+            body = rich_kw(c, r["text"], r["t"])
+            if "strike" in r:   # erase: the brush runs through the middle and the words go to a grey ghost behind it
                 sid = c.uid("s"); sk = f'<span id="{sid}" class="eb-sk">{BRUSH}</span>'
+                ghost = html.escape(re.sub(r"[\[\]]", "", r["text"]))
+                body = f'<span class="eb-xg">{ghost}</span><span id="{sid}-m" class="eb-xm"><span id="{sid}-i" class="eb-xi">{body}</span></span>'
                 ts = c.L(m(r["strike"]))
-                c.js.append(f"tl.fromTo('#{sid}',{{scaleX:0,transformOrigin:'0% 50%'}},{{scaleX:1,duration:.42,ease:'power2.inOut'}},{ts});")
-                c.js.append(f"tl.to('#{rid} .eb-x',{{opacity:.42,duration:.35}},{r2(ts+0.15)});")
+                c.js.append(f"tl.fromTo('#{sid}',{{scaleX:0}},{{scaleX:1,duration:.5,ease:'power2.inOut'}},{ts});")
+                c.js.append(f"tl.fromTo('#{sid}-m',{{xPercent:0}},{{xPercent:101,duration:.5,ease:'power2.inOut'}},{r2(ts + 0.06)});")
+                c.js.append(f"tl.fromTo('#{sid}-i',{{xPercent:0}},{{xPercent:-101,duration:.5,ease:'power2.inOut'}},{r2(ts + 0.06)});")
                 sfx(m(r["strike"]), "error", 0.12)
-            rows.append(f'<div id="{rid}" class="eb-row"><span class="eb-n">{n:02d}</span><span class="eb-t"><span class="eb-w"><span class="eb-x">{rich_kw(c, r["text"], r["t"])}</span>{sk}</span></span></div>')
+            rows.append(f'<div id="{rid}" class="eb-row"><span class="eb-n">{n:02d}</span><span class="eb-t"><span class="eb-w"><span class="eb-x">{body}</span>{sk}</span></span></div>')
             ed_row_in(c, rid, m(r["t"]))
-    inner = f'<div class="eb-head"><span>{html.escape(cd.get("label", ""))}</span><i></i></div>' + "".join(rows)
+    art = motifs.render(c, cd["art"], API) if cd.get("art") else ""   # a small picture of what the words mean
+    inner = f'<div class="eb-head"><span>{html.escape(cd.get("label", ""))}</span><i></i></div>' + art + "".join(rows)
     cid = wrap_card(c, cd, a, b, inner, extra_cls="eb")
     for t_ in impacts:   # the card takes the hit of its conclusion
         c.js.append(f"tl.to('#{cid}-in',{{keyframes:[{{x:-8,y:3,duration:.045}},{{x:7,y:-2,duration:.045}},{{x:-4,y:1,duration:.05}},{{x:0,y:0,duration:.06}}]}},{r2(t_)});")
@@ -1229,6 +1287,8 @@ def write_comp(c):
 {body}
 </div>
 <script>
+const __spr=(k,c)=>{{const dt=1/600;let x=0,v=0;const a=[0];for(let i=0;i<6000;i++){{v+=(-k*(x-1)-c*v)*dt;x+=v*dt;a.push(x);if(i>60&&Math.abs(x-1)<5e-4&&Math.abs(v)<5e-3)break;}}a[a.length-1]=1;const n=a.length-1;return p=>p<=0?0:p>=1?1:(q=>a[Math.floor(q)]+(a[Math.floor(q)+1]-a[Math.floor(q)])*(q-Math.floor(q)))(p*n);}};
+gsap.registerEase("springSoft",__spr(170,19.6));gsap.registerEase("springFirm",__spr(170,26));gsap.registerEase("springPunch",__spr(320,17.9));
 const tl = gsap.timeline({{ paused: true }});
 {js}
 window.__timelines["{c.id}"] = tl;
@@ -1243,6 +1303,9 @@ def captions():
     chars = []  # (char, src_t0, src_t1)
     segs = []
     for s in r["segments"]:
+        sw = [w for w in s.get("words") or [] if not dropped(w["start"], w["end"])]   # words cut on purpose (DROPS) are not shown
+        if not sw: continue
+        s = dict(s, words=sw)
         text = "".join(w["word"] for w in s["words"]).strip()
         ctimes = []
         for w in s["words"]:
@@ -1334,6 +1397,8 @@ def cap_html(caps):
 {chr(10).join(rows)}
 </div>
 <script>
+const __spr=(k,c)=>{{const dt=1/600;let x=0,v=0;const a=[0];for(let i=0;i<6000;i++){{v+=(-k*(x-1)-c*v)*dt;x+=v*dt;a.push(x);if(i>60&&Math.abs(x-1)<5e-4&&Math.abs(v)<5e-3)break;}}a[a.length-1]=1;const n=a.length-1;return p=>p<=0?0:p>=1?1:(q=>a[Math.floor(q)]+(a[Math.floor(q)+1]-a[Math.floor(q)])*(q-Math.floor(q)))(p*n);}};
+gsap.registerEase("springSoft",__spr(170,19.6));gsap.registerEase("springFirm",__spr(170,26));gsap.registerEase("springPunch",__spr(320,17.9));
 const tl = gsap.timeline({{ paused: true }});
 {chr(10).join(js)}
 window.__timelines["captions"] = tl;
@@ -1459,6 +1524,8 @@ def build_root(keys, chapters):
   {chr(10).join(sounds)}
 </div>
 <script>
+const __spr=(k,c)=>{{const dt=1/600;let x=0,v=0;const a=[0];for(let i=0;i<6000;i++){{v+=(-k*(x-1)-c*v)*dt;x+=v*dt;a.push(x);if(i>60&&Math.abs(x-1)<5e-4&&Math.abs(v)<5e-3)break;}}a[a.length-1]=1;const n=a.length-1;return p=>p<=0?0:p>=1?1:(q=>a[Math.floor(q)]+(a[Math.floor(q)+1]-a[Math.floor(q)])*(q-Math.floor(q)))(p*n);}};
+gsap.registerEase("springSoft",__spr(170,19.6));gsap.registerEase("springFirm",__spr(170,26));gsap.registerEase("springPunch",__spr(320,17.9));
 const tl = gsap.timeline({{ paused: true }});
 {chr(10).join(js)}
 window.__timelines["main"] = tl;
@@ -1472,7 +1539,7 @@ import types
 API = types.SimpleNamespace(m=m, r2=r2, sfx=sfx, mode_at=mode_at, video=video, clip_len=clip_len, CIRCLES=CIRCLES, BAND=BAND,
                             DUR=DUR, rich=rich, rich_chars=rich_chars, esc=html.escape, fit_title=fit_title,
                             media_credit=media_credit, blurred_fill=blurred_fill, MEDIA_DIR=MEDIA_DIR, CLIP_DIR=CLIP_DIR, HF=HF,
-                            wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME)
+                            wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME, BRUSH=BRUSH)
 
 def main():
     comps = {}
@@ -1498,6 +1565,26 @@ def main():
     caps = captions()
     cap_html(caps)
     build_root(cam_keys(), out_bounds)
-    print("DUR", DUR, "captions", len(caps), "sfx", len(SFX), "cards", len(spec.CARDS))
+    # settled-frame sample times for `hyperframes check --at`: every card once all of its parts have landed.
+    # (2026-11-05: a gold word on the gold conclusion plate was invisible and the default 9 samples never hit it)
+    def times_in(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in ("t", "strike", "label_t") or (k.startswith("t_") and k != "t_new") or k.endswith("_t"):
+                    if isinstance(v, (int, float)): yield v
+                    elif isinstance(v, (list, tuple)): yield from (q for q in v if isinstance(q, (int, float)))
+                elif k == "t_new" and isinstance(v, (list, tuple)): yield from v
+                else: yield from times_in(v)
+        elif isinstance(x, (list, tuple)):
+            if len(x) == 2 and isinstance(x[0], (int, float)) and isinstance(x[1], str): yield x[0]   # checks (t, text)
+            else:
+                for v in x: yield from times_in(v)
+    at = []
+    for cd in spec.CARDS:
+        last = max([cd["t0"]] + [t for t in times_in({k: v for k, v in cd.items() if k not in ("t0", "t1")})])
+        tt = min(m(last) + 1.0, m(cd["t1"]) - 0.5)
+        if tt > m(cd["t0"]): at.append(round(tt, 2))
+    open(os.path.join(HF, "check_at.txt"), "w").write(",".join(str(x) for x in sorted(set(at))))
+    print("DUR", DUR, "captions", len(caps), "sfx", len(SFX), "cards", len(spec.CARDS), "| settled samples:", len(at), "-> hf/check_at.txt")
 
 main()

@@ -149,7 +149,7 @@ for cd in getattr(spec, "CARDS", []):
     if cd.get("kind") == "clip":
         for it in (cd.get("items") or [(cd["t0"], cd.get("src"))]): _uses[("clip", it[1])] += 1
     elif cd.get("kind") in ("media", "quote", "behind") and cd.get("src"): _uses[("photo", cd["src"])] += 1
-    elif cd.get("kind") == "montage":
+    elif cd.get("kind") in ("montage", "media") and cd.get("items"):
         for it in cd.get("items", []): _uses[("photo", it[1])] += 1
 _rep = [(k, n) for k, n in _uses.items() if n > 1]
 print(f"\nmaterial: {len(_uses)} distinct clips/photos" + ("" if not _rep else "  !! reused: " + ", ".join(f"{k[1]}×{n}" for k, n in _rep) + " — find another shot for each repeat"))

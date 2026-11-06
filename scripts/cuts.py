@@ -1,7 +1,14 @@
-"""Keep ranges for the rough cut: trim the head/tail to the speech, compress long pauses.
-Reads src/silences.txt, src/asr.json, src/audio48k.wav; writes src/keeps.json. Run inside the project dir.
-RECIPE=vlog keeps breathing room (only pauses > 1.2 s are shortened, to 0.45 s) so ambience and reactions survive."""
-import json, os, wave
+"""Keep ranges for the rough cut: trim the head/tail to the speech, shorten long pauses, remove planned stumbles.
+Reads src/silences.txt, src/asr.json, src/audio48k.wav (+ DROPS from ./spec.py if present); writes src/keeps.json.
+Run inside the project dir. RECIPE=vlog keeps breathing room (only pauses > 1.2 s are shortened, to 0.45 s).
+
+Natural delivery (2026-11-05, "口条上的剪辑要更自然"): pauses under 0.4 s are breaths inside a thought and stay
+untouched (cutting them saved ~0.2 s each but added a jump cut and made the voice sound breathless). Longer pauses
+are shortened by context: a clause pause keeps 0.26-0.32 s, a sentence end 0.34-0.42 s. Planned removals (false
+starts, drawn-out hesitations, repeats) come from spec.DROPS = [(src_a, src_b, "why"), ...]; each boundary snaps to
+the quietest 10 ms within +-0.12 s, so the cut lands between syllables, never inside one."""
+import json, os, sys, wave
+import array
 
 FPS = 30
 VLOG = os.environ.get("RECIPE") == "vlog"
@@ -33,6 +40,16 @@ END = min(DURATION, speech_end + TAIL)
 if tail_sil and tail_sil[1] < END:                # another sound (reaching for the camera) starts inside the tail
     END = max(speech_end + 0.5, tail_sil[1] - 0.1)
 
+# sentence ends: the word before the pause closes an ASR segment whose text does not end on a comma
+seg_end = {}
+for sg in r["segments"]:
+    ws = sg.get("words") or []
+    if ws: seg_end[round(ws[-1]["end"], 2)] = not sg["text"].strip().endswith((",", "，", "、"))
+def sentence_end(t):
+    prev = [w for w in words if w["end"] <= t + 0.35]
+    if not prev: return True
+    return seg_end.get(round(prev[-1]["end"], 2), False)
+
 cuts = []
 for a, b in sil:
     if b <= START or a >= speech_end - 0.05: continue   # head is trimmed by START; the tail pause stays whole
@@ -42,9 +59,52 @@ for a, b in sil:
         if d < 1.2: continue
         keep = 0.45
     else:
-        keep = 0.14 if d < 0.6 else 0.22
-        if d - keep < 0.12: continue
-    cuts.append((a + keep * 0.55, b - keep * 0.45))   # a little more tail after speech than lead-in before it
+        if d < 0.40: continue                           # a breath inside a thought: leave it alone
+        se = sentence_end(a)
+        keep = (0.34 if d < 0.8 else 0.42) if se else (0.26 if d < 0.8 else 0.32)
+        if d - keep < 0.15: continue                    # saves too little to be worth a jump cut
+    cuts.append((a + keep * 0.6, b - keep * 0.4))      # more decay after the word than lead-in before the next
+
+# planned removals (false starts, hesitations, repeats), snapped to the quietest point between syllables
+DROPS, dropped = [], []
+if os.path.exists("spec.py"):
+    sys.path.insert(0, os.getcwd())
+    try:
+        import spec as _spec
+        DROPS = list(getattr(_spec, "DROPS", []) or [])
+    except Exception as e:
+        print("!! spec.py not importable for DROPS:", e)
+if DROPS:
+    with wave.open("src/audio48k.wav") as w:
+        sr, ch = w.getframerate(), w.getnchannels()
+        pcm = array.array("h", w.readframes(w.getnframes()))
+    import math
+    hop = sr // 100
+    def db_at(t):
+        i = int(t * sr) * ch
+        seg = pcm[max(0, i - hop * ch // 2): i + hop * ch // 2]
+        return 20 * math.log10((sum(x * x for x in seg) / max(1, len(seg))) ** 0.5 / 32768 + 1e-9)
+    def quiet(t, span=0.10):
+        # nearest valley, not the deepest one in reach: 6 dB per 0.1 s of distance (a wider search once moved a
+        # cut 0.12 s into the next word and swallowed its first syllable)
+        cands = [t + k / 100 for k in range(-int(span * 100), int(span * 100) + 1)]
+        return min(cands, key=lambda x: db_at(x) + 60 * abs(x - t))
+    for d in DROPS:
+        inside = [db_at(d[0] + k / 100) for k in range(int((d[1] - d[0]) * 100))]
+        if inside and sum(x < -40 for x in inside) > 0.6 * len(inside):
+            print(f"!! drop {d[0]:.2f}-{d[1]:.2f} is mostly silence: a pause Whisper folded into a word, not a stumble -- skipped (the pause rules handle it)")
+            continue
+        a, b = quiet(d[0]), quiet(d[1])
+        if b - a < 0.08: continue
+        cuts.append((a, b)); dropped.append((round(a, 3), round(b, 3)))
+        print(f"drop {d[0]:.2f}-{d[1]:.2f} -> {a:.2f}-{b:.2f}  {d[2] if len(d) > 2 else ''}")
+# merge overlapping / touching cuts
+cuts.sort()
+merged = []
+for a, b in cuts:
+    if merged and a <= merged[-1][1] + 0.05: merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+    else: merged.append((a, b))
+cuts = merged
 
 snap = lambda t: round(t * FPS) / FPS
 keeps, t = [], START
@@ -53,7 +113,7 @@ for a, b in cuts:
 keeps.append((snap(t), snap(END)))
 keeps = [(a, b) for a, b in keeps if b - a >= 1 / FPS]
 cut_len = sum(b - a for a, b in keeps)
-json.dump({"fps": FPS, "keeps": keeps, "voice_end": round(cut_len - (keeps[-1][1] - min(speech_end, keeps[-1][1])), 3)},
+json.dump({"fps": FPS, "keeps": keeps, "drops": dropped, "voice_end": round(cut_len - (keeps[-1][1] - min(speech_end, keeps[-1][1])), 3)},
           open("src/keeps.json", "w"), indent=0)
 print(len(keeps), "segments, edited length %.2f s (src %.2f)" % (sum(b - a for a, b in keeps), END - START), "vlog" if VLOG else "talking-head",
       "| voice ends %.2f s, tail %.2f s after it" % (speech_end, END - speech_end))

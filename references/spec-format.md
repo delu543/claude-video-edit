@@ -18,6 +18,7 @@
 - `PUNCH = [(t, scale, t_end|None)]`：FULL 版式下的强调推近，用在问句、金句、结尾。
 - `CHAPTERS = [(id, t, "01", "标题"[, "English"])]`：每章生成一个子合成 `compositions/<id>.html`，HUD 左上角显示章节名。
 - `FIX = [(识别文本, 正确文本)]`：按顺序做子串替换，先长后短。
+- `DROPS = [(src_a, src_b, "原因")]`（可选）：要剪掉的口误（说错重来、重复、拖长的语气词），原片秒。改完要重跑 `prep.sh`（会重新切人声、人脸轨迹）和 `bgm_join.py`。`cuts.py` 把边界吸到两字之间最安静处；区间里大部分是静音的会被跳过并提示（那是 Whisper 把停顿算进了字里，不是口误）。被剪掉的词不进字幕。
 - `KEYWORDS`：字幕里要标成 lime 色的词，只放真正的核心词（约 20 个以内）。
 
 ## CARDS：每张卡一个 dict
@@ -33,7 +34,7 @@
 | --- | --- | --- |
 | `hook` | 开头大字（无底板） | `rows=[{t,text} / {t,stamp}]` |
 | （所有卡片） | 可选 `enter`：`"rise"`、`"wipe"`、`"pop"`、`"slide"`、`"drop"`，指定入场方式；不指定时自动轮换，相邻两张不重复 | |
-| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单、`{t,stamp}` 印章、`{t,big}` 大字 |
+| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单、`{t,stamp}` 印章、`{t,big}` 大字。可选 `art=dict(kind=gap|pile|walker|pair|coins, t=…, …)`：卡片标题下的小插画（参数见 toolkit.md）|
 | `news` | 新闻截图卡 | `id`（对应 news.json）, `label`, `hl=[t,...]`（第 i 个时间对应第 i 句高亮） |
 | `pill` / `pill2` | 叠在新闻卡上的数据角标 | `text,t_in` / `items=[(t,标签,值)]` |
 | `stat` | 大数字滚动 + 对比条 | `label,tag,num,suf,t_num,bars={t,label,mult}` |
@@ -48,7 +49,7 @@
 | `jobs` | 2×2 职业格 + 价格下行线 | `items=[(t,名称)], t_head, t_foot`；可选 `label`, `head`, `unit`, `foot=(左,右富文本)` |
 | `versus` | 左右两栏对照（AVATAR 版式下） | `left/right=[(t,s)], right_t, left_foot/right_foot=(t,s)`；可选 `label`, `heads=((左标题,左副标),(右标题,右副标))` |
 | `titlecard` | 章节或主题标题卡（放在 GFX 段） | `kicker`, `title`（可以用 [强调]）, `en`；可选 `bg="media:<名字>"` |
-| `media` | 真实照片放进媒体窗口 | `src`（`hf/assets/media` 里的文件名，不带扩展名）；可选 `lower=(中文名,英文名,身份)`, `title`, `en`, `credit`, `push`, `drift`, `band=(top,h)`, `mono`（黑白纪实）, `pos`（取景位置，竖构图照片默认 "50% 22%"） |
+| `media` | 真实照片放进媒体窗口；多张照片按词切换时写 `items=[(原片秒, 名字[, 取景])]` 加 `label`/`label_t`（纪录片式字幕，和 `clip` 一样） | `src`（`hf/assets/media` 里的文件名，不带扩展名）；可选 `lower=(中文名,英文名,身份)`, `title`, `en`, `credit`, `push`, `drift`, `band=(top,h)`, `mono`（黑白纪实）, `pos`（取景位置，竖构图照片默认 "50% 22%"） |
 | `number` | 大数字滚动 | `value`（如 "78"）, `unit`, `label`, `en`；可选 `prefix`, `t_in` |
 | `behind` | 冷开场 / 钩子：巨大关键词压在人物后面（人物抠像缩小放在底部，背景转黑白） | `src`, `words`（列表，可以用 [强调]）；可选 `lower`, `person`（人物宽度占比，默认 0.8）, `pos`, `mono` |
 | `montage` | 一句话一个镜头的真实素材蒙太奇 | `t0`, `t1`, `items=[(t, src[, credit[, pos]])]`；可选 `band`, `mono` |
