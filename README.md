@@ -37,9 +37,9 @@
 | 版式 | 本人全屏 ↔ 圆形头像 + 素材 / 图解 ↔ 无人画面（标题卡、照片）。**不上下分屏**；人脸跟踪保证头像里是完整的头 |
 | 真实素材 | 可商用的动态视频（Mixkit）、授权照片（Wikimedia Commons）、权威原文截图 + 荧光笔高亮 |
 | 设计组件 | 信息卡、编号列表、毛笔删除线、结论板、迷你折线、对比立柱、标题卡、结尾卡……统一的频道外观 |
-| 动效 | 卡片 3D 浮起入场、结论"砸"下来带震动和光圈、大字逐字波浪上浮 + 光泽扫过、人像窗口形变 |
-| 声音 | 人声两遍响度标准化；HeyGen 曲库配乐，比人声低约 10 LU 并在人声处自动让位；少量音效落在切点上 |
-| 自检 | 节奏检查（`pace.py`）、HyperFrames 检查、逐卡截帧、17 条必过项、渲染后测响度 |
+| 动效 | 卡片小角度浮起入场；关键词在说到时才点亮；清单的勾画出来、对比的数字数上去；结论落下有分量；素材标签像纪录片字幕；全画面淡胶片颗粒 |
+| 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（先测量候选的起伏和低频再选，可主体曲 + 结尾曲拼接），比人声低约 10 LU 并在人声处自动让位；少量音效落在切点上 |
+| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、19 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`（结构、来源、授权、字幕校正、没做到的地方） |
 
 ## 适用范围
@@ -116,7 +116,7 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | 7 | 节奏自检 | `scripts/pace.py` |
 | 8 | 生成工程（含字体打包、调色、配乐让位） | `scripts/make.sh 工程目录` → `npx hyperframes check` |
 | 9 | 截帧自检 | `scripts/snap.py cards` / `transitions` / `at 秒,秒` |
-| 10 | 配乐 | `scripts/bgm.mjs "情绪词"` → `--pick k` |
+| 10 | 配乐：列候选、测量后选择，必要时主体曲 + 结尾曲拼接 | `scripts/bgm.mjs "情绪词"`、`scripts/bgm_join.py` |
 | 11 | 渲染前评分 | [`references/qa-rubric.md`](references/qa-rubric.md) |
 | 12 | 渲染 + 测量 | `npx hyperframes render -q delivery`，`scripts/deliver_check.sh` |
 | 13 | 交付说明 | `交付说明.md` |
@@ -214,12 +214,12 @@ CARDS = [
 
 ## 质量门槛
 
-渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：17 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
+渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：19 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
 - 头像里是完整的头部和头发；不上下分屏。
 - 字幕不把词拆成两行；最后一句完整说完、留一拍再结束。
 - 人声轨和时间轴长度一致（`pace.py` 的 `ending` 行没有 `!!`）。
-- 讲解段至少 30% 是真实素材，其中一半以上是动态视频。
+- 讲解段至少 30% 是真实素材，其中一半以上是动态视频；同一段素材只用一次。
 - 配乐比人声低 8～10 LU，并做了人声让位。
 - 卡片不贴边、不空着出现；主题标签不压头像；图表的高低和数字方向一致。
 - 渲染后响度 −16～−14 LUFS，峰值 ≤ −1 dB。只说"已测量""已抽帧检查"，不说"已试听"。
@@ -256,7 +256,7 @@ scripts/
   setup.sh                  新电脑一键安装 / 检查
   env.sh                    找到本机工具（可用 ~/.config/talking-head-autoedit/env.local.sh 覆盖）
   classify.py prep.sh asr.py cuts.py render_talk.py tmap.py   素材判断、转录、粗剪
-  mixkit.py commons.py crop.cjs news_ocr.py bgm.mjs            素材与配乐
+  mixkit.py commons.py crop.cjs news_ocr.py bgm.mjs bgm_join.py 素材与配乐
   build.py make.sh fonts.py root.css cards.css editorial.css   生成 HyperFrames 工程
   pace.py snap.py deliver_check.sh                             检查与交付
   face.swift ocr.swift ocrdump.swift seg.swift fit_clip.py     人脸、OCR、抠像、横屏适配

@@ -29,6 +29,11 @@ html, body { background:#0C0C0E; }
 #tag em { font:600 22px 'Noto Sans SC'; font-style:normal; color:#E5E5EA; font-variant-numeric:tabular-nums; padding-left:12px; border-left:1px solid rgba(255,255,255,.2); }
 
 
+
+/* film grain over the whole frame: a few percent, jumping every few frames (breaks the clean-CG look) */
+#grain { position:absolute; left:-120px; top:-160px; width:1320px; height:2240px; pointer-events:none; opacity:.07; mix-blend-mode:overlay;
+  background:url(assets/look/grain.png) 0 0/360px 640px; }
+
 /* ==== CARDS: everything below goes into the chapter compositions; everything above stays on the root page.
    (2026-11-04: page rules such as html/body/#bg inside a chapter layer covered the presenter: black frames) ==== */
 :root { --ink:#0C0C0E; --glass:rgba(28,28,32,.58); --paper:#F5F5F7; --sub:#A1A1A6; --gold:#F0B44C; --gold2:#FFD58A; --coral:#FF6B4A; --lime:#F0B44C; }
@@ -36,8 +41,10 @@ html, body { background:#0C0C0E; }
 .bv { position:absolute; object-fit:cover; }
 .bv-edge { position:absolute; left:0; width:1080px; pointer-events:none;
   box-shadow: inset 0 80px 70px -40px rgba(10,10,11,.95), inset 0 -80px 70px -40px rgba(10,10,11,.95); }
-.bv-lb { position:absolute; left:60px; right:60px; text-align:center; font:900 58px 'Noto Sans SC'; line-height:1.25; letter-spacing:-.005em; color:var(--paper);
-  text-shadow:0 4px 24px rgba(0,0,0,.75), 0 1px 3px rgba(0,0,0,.6); }
+.bv-lb { position:absolute; left:64px; right:64px; text-align:left; font:900 54px 'Noto Sans SC'; line-height:1.3; letter-spacing:-.005em; color:var(--paper);
+  overflow:hidden; padding:4px 0 6px 28px; text-shadow:0 4px 24px rgba(0,0,0,.75), 0 1px 3px rgba(0,0,0,.6); }
+.bv-lb::before { content:""; position:absolute; left:0; top:14px; bottom:16px; width:5px; border-radius:3px; background:linear-gradient(180deg,#FFD58A,#F0B44C); }
+.bv-li { display:inline-block; }
 .bv-lb em.l { color:var(--gold); } .bv-lb em.r { color:var(--coral); }
 .bv-cr { position:absolute; right:28px; font:500 18px 'Noto Sans SC'; color:rgba(245,245,247,.45); letter-spacing:.08em; }
 
@@ -178,3 +185,15 @@ em.l, .l { color:var(--gold); } em.r, .r { color:var(--coral); }
 .z-AVATAR { top:700px !important; height:700px !important; }
 .z-PIP_TL, .z-PIP_TR { top:600px !important; height:720px !important; }
 .z-GFX { top:300px !important; height:1000px !important; }
+
+/* speech-synced keyword: white first, a gold sweep and a thin underline arrive when the word is said */
+em.kw { position:relative; display:inline-block; font-style:normal; color:inherit; }
+.kw-b { color:inherit; }
+.kw-m { position:absolute; left:0; top:0; bottom:0; right:0; overflow:hidden; }
+.kw-g { display:block; white-space:nowrap; background:linear-gradient(180deg,#FFE7B0 0%,#F0B44C 62%,#C98A22 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.kw-u { position:absolute; left:2px; right:2px; bottom:-2px; height:3px; border-radius:2px; background:rgba(240,180,76,.85); transform-origin:0 50%; transform:scaleX(0); }
+/* drawn tick inside a chip */
+.eb-chip b::after { content:none !important; }
+.eb-chip b { display:flex !important; align-items:center; justify-content:center; }
+.eb-chip b svg { width:24px; height:24px; overflow:visible; }
+.eb-chip b svg path { fill:none; stroke:#1A1206; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:20; stroke-dashoffset:0; }

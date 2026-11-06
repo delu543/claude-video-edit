@@ -57,7 +57,7 @@
 | `place` | Vlog 地点标签 | `place`；可选 `en`, `time` |
 | `quote` | 原话引用卡 | `text`, `who`；可选 `src`（人物照片，自动转黑白并压暗） |
 | `clip` | 真实动态视频放进素材窗口（v2.0） | `src` + `start`，或 `items=[(t, 名字, 起始秒[, 取景])]` 按话切换；可选 `label`（窗口下部的字，可用 [强调]）、`label_t`（标签出现的时间）、`rate`（0.9 稍慢）、`band=(top,h)`、`credit=False` |
-| `scene` | 项目自己写的专业图解（极少用） | `fn`（`$P/scenes.py` 里的函数名，签名 `fn(c, cd, api)`），其余字段自定 |
+| `scene` | 项目自己写的专业图解（极少用） | `fn`（`$P/scenes.py` 里的函数名，签名 `fn(c, cd, api)`），其余字段自定；写 `beats=[(t, "说明"), ...]` 让 pace.py 数到场景里的动作。`api` 提供 `wrap_card`、`rich_kw`、`m`、`sfx` 等 |
 | `finale` | 结尾逐句大字 + 结尾卡（`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
 
 可选字段不写时会用旧版默认文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。

@@ -132,7 +132,7 @@ def talk_len():   # audio stream length: video timestamps can hide gaps that fra
     try: return float(out)
     except ValueError: return None
 tl = talk_len()
-if tl is not None and abs(tl - DUR) > 0.05:
+if tl is not None and abs(tl - DUR) > 0.1:   # AAC adds up to ~70 ms of padding at the end; real drift was ~0.5 s
     print(f"\n!! talk.mp4 is {tl:.2f}s but keeps.json adds up to {DUR:.2f}s ({tl - DUR:+.2f}s): captions and cards drift off the voice"
           " and the film ends before the voice does — re-run prep.sh with render_talk.py v1.10 (frame-exact cuts)")
 tail, how = voice_tail()
@@ -142,6 +142,17 @@ if tail is not None:
     elif tail < 0.6: print("  !! the film stops on the last syllable — re-run prep.sh (cuts.py keeps a 1 s tail since v1.10) or TAIL_PAD=1.2")
 
 print("\nvariety:")
+# the same footage or photo twice in one film reads as padding (user: "真实的视频、图片素材尽量不要重复")
+from collections import Counter as _C
+_uses = _C()
+for cd in getattr(spec, "CARDS", []):
+    if cd.get("kind") == "clip":
+        for it in (cd.get("items") or [(cd["t0"], cd.get("src"))]): _uses[("clip", it[1])] += 1
+    elif cd.get("kind") in ("media", "quote", "behind") and cd.get("src"): _uses[("photo", cd["src"])] += 1
+    elif cd.get("kind") == "montage":
+        for it in cd.get("items", []): _uses[("photo", it[1])] += 1
+_rep = [(k, n) for k, n in _uses.items() if n > 1]
+print(f"\nmaterial: {len(_uses)} distinct clips/photos" + ("" if not _rep else "  !! reused: " + ", ".join(f"{k[1]}×{n}" for k, n in _rep) + " — find another shot for each repeat"))
 REAL = {"clip", "media", "montage", "news"}   # real material: the benchmark is mostly this, so it is not capped (v2.0)
 designed = Counter({k: v for k, v in cnt.items() if k not in REAL})
 top, n = designed.most_common(1)[0] if designed else ("-", 0)

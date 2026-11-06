@@ -93,5 +93,5 @@
 - 流程（在 `$P` 里）：`python3 -I $SKILL/scripts/mixkit.py search "pottery" "basketball" --n 12` → 打开 `src/mixkit/<词>.jpg` 接触表挑片 → `python3 -I $SKILL/scripts/mixkit.py get <id> <名字> [--from 秒] [--dur 秒]`。文件进 `hf/assets/clips/`，授权写进同目录 `CREDITS.json`。
 - 搜索用英文、具体的动作词（"pottery wheel" 比 "art" 好）；一个镜头只配一句话，1.5～4 秒；同一条片子里同一段素材不要重复超过两次（可以用不同的 `start` 取不同段落）。
 - 免费片最大 720p：放在横向素材窗口里（PIP_TR 的 620～1300），不要裁成竖屏全屏。
-- 片子比需要的短时，build.py 会警告；用 `rate=0.9` 稍微放慢，或换一段。
+- **同一段素材在一条片子里只用一次**（`pace.py` 的 `material` 行会列出重复）。同一主题要多个镜头时，多搜几个不同的词、找不同来源和景别；片子比需要的短时，接一段**不同的**相近镜头，不要重复同一段，也不要靠大幅放慢凑时长（`rate` 不低于 0.85）。
 - 人物照片和事件照片仍然用 `commons.py`；原文截图用 `crop.cjs`（手机版维基百科的折叠章节已自动展开）。

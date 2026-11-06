@@ -91,7 +91,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 10. **配乐**（[audio.md](references/audio.md) 第 3 节）：
     - `source $SKILL/scripts/env.sh` 后 `npx hyperframes auth status`。未登录时，后台运行 `npx hyperframes auth login --device`，在内置浏览器打开 `https://app.heygen.com/oauth/device`，把命令打印的设备码告诉用户，由用户自己登录并批准；命令退出后再 `auth status` 确认。
-    - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选，按题材挑一首，再 `--pick k`：自动下载、交叉淡化循环到片长、写 `hf/assets/bgm/CREDITS.json`，并打印 spec 里的 `BGM` 行。
+    - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选；按 [audio.md](references/audio.md) 的"选曲方法"下载几首、测量后再选，需要时用 `scripts/bgm_join.py` 把主体曲和结尾曲按片子结构拼好，并打印 spec 里的 `BGM` 行。
     - 用户不要配乐就照做，并在交付里写明。不擅自用本地模型生成配乐。
 
 11. **渲染前评分**：按 [qa-rubric.md](references/qa-rubric.md) 打分，必过项全过、总分 ≥ 85 才渲染；分数和扣分项写进 plan.md。
