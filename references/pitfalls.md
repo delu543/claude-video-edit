@@ -47,6 +47,9 @@
   - 中文字体必须有 `@font-face`（`fonts.py` 生成，只打包用到的字）。
 - **渐变字发灰**：`background-clip:text` 的字会被父元素继承来的 `text-shadow` 盖住（阴影画在渐变上面），金字变成暗土色。渐变字一律 `text-shadow:none`，用 `filter: drop-shadow()`。
 - **SVG 笔刷落在基线上**：行内 `<svg>` 会按文字基线排，删除线变成下划线。笔刷 svg 必须 `display:block`，放在绝对定位、按字高居中的盒子里。
+- **描线画不完**：`pathLength="1"` 的线（下划线、圈、箭头、粉笔插画）不能再加 `vector-effect:non-scaling-stroke`，两者一起用，`stroke-dashoffset` 到 0 时线只画出一部分（2026-11-06 结论行的圈只剩右半边）。线宽直接按 viewBox 单位写。
+- **对比度检查看不见渐变字**：`background-clip:text` 的透明字检查工具不量；改成实色以后，压在人身上的金字（浅色夹克上 1.7:1）才被报出来。全屏大字后面要有柔和的暗底（`.card.bare.fz.hook::before`），不要用负 z-index（会报 `negative_z_index`）。
+- **叠字效果要标记**：关键词的金色层是实色叠在白字上，要在两层上都写 `data-layout-allow-overlap`，否则检查报 `content_overlap` error。
 - **同色强调**：`[强调]` 默认是金色；放进金色结论条、金色药丸里就看不见了。editorial.css 已给这些底色改成深色反白小块；新做的彩色底组件也要加同样的规则，并用 `check --at $(cat check_at.txt)` 查。
 - **镜头关键帧**：时间步进必须保证前进，否则事件点太近时会死循环。
 - **媒体铺底**：不用 CSS blur，由 build.py 用 PIL 预生成，所以生成要用 `$FT_PY`（make.sh 已如此）。

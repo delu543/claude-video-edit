@@ -39,7 +39,7 @@
 | 设计组件 | 信息卡、编号列表、毛笔删除线、结论板、迷你折线、对比立柱、标题卡、结尾卡……统一的频道外观 |
 | 动效 | 卡片小角度浮起入场；关键词在说到时才点亮；清单的勾画出来、对比的数字数上去；结论落下有分量；素材标签像纪录片字幕；全画面淡胶片颗粒 |
 | 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（先测量候选的起伏和低频再选，可主体曲 + 结尾曲拼接），比人声低约 10 LU 并在人声处自动让位；少量音效落在切点上 |
-| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、24 条必过项、渲染后测响度 |
+| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、26 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`（结构、来源、授权、字幕校正、没做到的地方） |
 
 ## 适用范围
@@ -169,7 +169,7 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | `behind` | 抠出人像，巨大关键词压在人身后 | 冷开场（强处理，慎用） |
 | `finale` | 结尾逐句大字 + 结尾卡 | 收尾 |
 | `scene` | 工程自己写的专业图解（`scenes.py`） | 极少数非画不可的机制 |
-| `board` + `art` | 文字卡上方的小插画（`motifs.py`：信息差、越来越多、走进人群、金币散掉） | 文字卡讲的是能画出来的概念 |
+| `board` + `art` | 文字卡上方的小插画（`motifs.py`：信息差、越来越多、走进人群、金币散掉；粉笔线描 `chalk` 或材质 `solid` 两种画法） | 文字卡讲的是能画出来的概念；严肃新闻和数据段改用图表、实物 |
 
 ## spec.py：一条片子的剪辑方案
 
@@ -215,7 +215,7 @@ CARDS = [
 
 ## 质量门槛
 
-渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：24 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
+渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：26 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
 - 头像里是完整的头部和头发；不上下分屏。
 - 字幕不把词拆成两行；最后一句完整说完、留一拍再结束。
@@ -259,6 +259,7 @@ scripts/
   classify.py prep.sh asr.py cuts.py render_talk.py tmap.py   素材判断、转录、粗剪
   mixkit.py commons.py crop.cjs news_ocr.py bgm.mjs bgm_join.py 素材与配乐
   build.py make.sh fonts.py root.css cards.css editorial.css   生成 HyperFrames 工程
+  motifs.py chalk.py chalk.cjs vendor/rough.cjs.js            文字卡小插画（粉笔线描 / 材质两种画法）
   pace.py snap.py deliver_check.sh                             检查与交付
   face.swift ocr.swift ocrdump.swift seg.swift fit_clip.py     人脸、OCR、抠像、横屏适配
   benchmark/                重新实测对标视频的脚本
@@ -279,5 +280,6 @@ local/                      （不进仓库）本机的原话记录、真实片�
 ## 版本与致谢
 
 - 修改历史见仓库的提交记录。新的要求整理成规则写进 `references/requirements.md`；原话和具体经过只留在本机的 `local/`。
+- 手绘线条：[rough.js](https://roughjs.com)（MIT，`scripts/vendor/`，构建时生成、固定种子）。
 - 渲染：[HyperFrames](https://hyperframes.heygen.com)（HeyGen）。转录：[mlx-whisper](https://github.com/ml-explore/mlx-examples)（Whisper large-v3-turbo）。素材：[Mixkit](https://mixkit.co)、[Wikimedia Commons](https://commons.wikimedia.org)。字体：Noto Sans SC / Noto Serif SC（[@fontsource](https://fontsource.org)，SIL OFL）。
 - 本仓库未附开源许可证；第三方素材各自遵循其授权。

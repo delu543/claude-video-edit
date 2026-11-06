@@ -1031,11 +1031,9 @@ def build_dip(c, cd):
 # Cards must match the real-footage sections in finish, not fall back to flat geometric panels: numbered rows with
 # real type hierarchy, hairline dividers, a brush-stroke strike instead of a ruler bar, a conclusion plate instead of
 # a rotated outline stamp, area charts with an end marker instead of bare polylines; depth from layered shadows.
-BRUSH = ('<svg class="eb-brush" viewBox="0 0 200 24" preserveAspectRatio="none">'
-         '<path d="M3,10.6 C22,8.9 48,9.9 82,8.6 C118,7.3 152,7.9 196,6.4 L198,9.2 L195,12.6 L197,15.4 C160,16.6 122,17.0 84,17.5 '
-         'C52,17.9 26,18.6 4,19.8 L1,16.4 L4,13.6 Z"/>'
-         '<path class="dry" d="M14,7.6 C40,6.6 66,7.0 98,6.0 L99,6.9 C68,7.8 42,7.8 14,8.6 Z"/>'
-         '<path class="dry" d="M112,19.0 C140,18.4 168,17.7 194,17.0 L193,17.9 C168,18.6 140,19.3 112,19.9 Z"/></svg>')
+BRUSH = ('<svg class="eb-brush" viewBox="0 0 200 24" preserveAspectRatio="none">'   # v2.3: a pen stroke, then a lighter second pass
+         '<path d="M2,12.6 C40,11.0 80,12.2 120,10.8 C150,9.8 176,10.4 198,9.4"/>'
+         '<path class="dry" d="M10,15.4 C52,14.2 96,15.0 140,13.8 C164,13.1 182,13.5 194,12.8"/></svg>')
 
 def ed_row_in(c, rid, t):
     c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,y:26,filter:'blur(8px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.75,ease:'springFirm'}},{c.L(t)});")
@@ -1061,6 +1059,17 @@ def spoken_at(phrase, after_src, within=8.0):
         if "".join(x for x, _ in _ASR_CHARS[i:i + len(key)]) == key: return t
     return None
 
+# v2.3 (2026-11-06): the emphasis is drawn by hand -- plain bright gold (no metal gradient, no glint) and a
+# pen-like underline drawn on as the word is said; the conclusion circles its key word and draws an arrow.
+KW_LINE = ('<svg class="kw-u" viewBox="0 0 100 10" preserveAspectRatio="none">'
+           '<path pathLength="1" d="M1,6.4 C22,4.7 47,5.5 69,4.5 C82,4.0 92,4.3 99,3.5"/></svg>')
+RING = ('<svg class="cr-o" viewBox="0 0 100 40" preserveAspectRatio="none">'
+        '<path pathLength="1" d="M58,4.5 C84,3 99,10 98,20 C97,31 74,37 50,37 C24,37 2,32 2,20 C2,9 22,3.5 46,3.5 C58,3.5 70,5 77,8.5"/></svg>')
+ARROW = ('<svg class="eb-ar" viewBox="0 0 60 30"><path pathLength="1" d="M3,16 C18,13.6 34,14.2 54,15"/>'
+         '<path pathLength="1" d="M40,5 C46,9 51,12 55,15 C50,18 45,22 40,26"/></svg>')
+CROSS = ('<svg class="eb-ar" viewBox="0 0 60 30"><path pathLength="1" d="M18,4 C26,12 34,19 42,27"/>'
+         '<path pathLength="1" d="M42,4 C34,12 26,19 18,27"/></svg>')
+
 def rich_kw(c, text, t_src, lead=0.0):
     """rich() for editorial rows: each [word] starts white and a gold sweep passes over it as it is spoken
     (transform-only mask reveal, seek-safe); falls back to 0.5 s after the row when the word is not found"""
@@ -1071,11 +1080,10 @@ def rich_kw(c, text, t_src, lead=0.0):
         ts = spoken_at(w, t_src)
         ts = ts if ts is not None and ts >= t_src else t_src + 0.5
         lt = r2(c.L(m(ts)) - lead)
-        out.append(f'<em class="kw" id="{kid}"><span class="kw-b">{html.escape(w)}</span><span class="kw-m"><span class="kw-g">{html.escape(w)}</span></span><i class="kw-u"></i></em>')
+        out.append(f'<em class="kw" id="{kid}" data-layout-allow-overlap><span class="kw-b" data-layout-allow-overlap>{html.escape(w)}</span><span class="kw-m" data-layout-allow-overlap><span class="kw-g" data-layout-allow-overlap>{html.escape(w)}</span></span>{KW_LINE}</em>')
         c.js.append(f"tl.fromTo('#{kid} .kw-m',{{xPercent:-101}},{{xPercent:0,duration:.55,ease:'power3.out'}},{lt});")
         c.js.append(f"tl.fromTo('#{kid} .kw-g',{{xPercent:101}},{{xPercent:0,duration:.55,ease:'power3.out'}},{lt});")
-        c.js.append(f"tl.fromTo('#{kid} .kw-g',{{backgroundPosition:'160% 0%, 0% 0%'}},{{backgroundPosition:'-60% 0%, 0% 0%',duration:.9,ease:'power1.inOut'}},{r2(lt + 0.3)});")
-        c.js.append(f"tl.fromTo('#{kid} .kw-u',{{scaleX:0}},{{scaleX:1,duration:.6,ease:'expo.out'}},{r2(lt + 0.12)});")
+        c.js.append(f"tl.fromTo('#{kid} .kw-u path',{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.6,ease:'power2.out'}},{r2(lt + 0.15)});")
         c.js.append(f"tl.set('#{kid} .kw-b',{{opacity:0}},{r2(lt + 0.56)});")   # gold copy now fully over it
         pos = mm.end()
     out.append(rich(text[pos:]))
@@ -1099,23 +1107,27 @@ def build_board_ed(c, cd):
                 c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:22,scale:.8,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.7,ease:'springSoft'}},{c.L(m(t))});")
                 sfx(m(t), "pop", 0.26)
             rows.append(f'<div class="eb-chips">{"".join(items)}</div>')
-        elif "stamp" in r:   # the card's conclusion: a lit plate that lands with weight
+        elif "stamp" in r:   # the card's conclusion (v2.3): light type on the ground, an arrow drawn in, the key word circled by hand
             warn = "{" in r["stamp"]
-            rows.append(f'<div id="{rid}" class="eb-con{" warn" if warn else ""}"><i id="{rid}-rp" class="eb-ripple"></i><i class="eb-ic"></i><b>{rich(r["stamp"].replace("{", "").replace("}", "") if warn else r["stamp"])}</b></div>')
-            t_ = c.L(m(r["t"]))   # impact: drops in big, overshoots, the card takes the hit, a ring of light spreads
-            c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,scale:1.32,y:-18,filter:'blur(8px)'}},{{opacity:1,scale:1,y:0,filter:'blur(0px)',duration:.6,ease:'springPunch'}},{t_});")
-            c.js.append(f"tl.fromTo('#{rid}-rp',{{opacity:.75,scale:.7}},{{opacity:0,scale:1.35,duration:.7,ease:'power2.out'}},{r2(t_+0.2)});")
-            impacts.append(t_ + 0.2)
-            sfx(m(r["t"]), "impact-bass-1", 0.22)
+            raw = re.sub(r"\s*\[\s*", "[", re.sub(r"\s*\]\s*", "]", r["stamp"].replace("{", "[").replace("}", "]")))   # the ring's margin is the space
+            txt = html.escape(raw)
+            body = re.sub(r"\[(.+?)\]", lambda mm: f'<em class="cr">{mm.group(1)}{RING}</em>', txt)
+            n_ = len(re.sub(r"[\[\]\s]", "", raw)) + (1.0 if "[" in raw else 0.4)   # one line, never a stranded glyph
+            fs = min(56, int(700 / max(1.0, n_ * 1.04)))
+            rows.append(f'<div id="{rid}" class="eb-con{" warn" if warn else ""}">{CROSS if warn else ARROW}<b style="font-size:{fs}px">{body}</b></div>')
+            t_ = c.L(m(r["t"]))
+            c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,y:16,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.7,ease:'springSoft'}},{t_});")
+            c.js.append(f"tl.fromTo('#{rid} .eb-ar path',{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.4,ease:'power2.out',stagger:.18}},{r2(t_ + 0.1)});")
+            if "<em" in body:
+                c.js.append(f"tl.fromTo('#{rid} .cr-o path',{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.6,ease:'power1.inOut'}},{r2(t_ + 0.4)});")
+            sfx(m(r["t"]), "click-soft", 0.24)
         elif "big" in r:
             # the glint is a copy of the line (a ::after, so checks don't see overlapping text) clipped to its own glyphs: light passes over the letters only (a
             # blended band over the whole box showed as a grey rectangle on the dark card, 2026-11-05)
-            plain = html.escape(re.sub(r"[\[\]{}]", "", r["big"]))
-            rows.append(f'<div id="{rid}" class="eb-big">{rich_chars(r["big"])}<i id="{rid}-sh" class="eb-shine" data-t="{plain}"></i></div>')
-            t_ = c.L(m(r["t"]))   # letters rise like a wave, then a band of light passes over the line
-            c.js.append(f"tl.fromTo('#{rid} .c',{{opacity:0,yPercent:60,rotationX:-50,transformPerspective:600,filter:'blur(10px)'}},{{opacity:1,yPercent:0,rotationX:0,filter:'blur(0px)',duration:.7,ease:'expo.out',stagger:.04}},{t_});")
-            c.js.append(f"tl.fromTo('#{rid}-sh',{{'--sx':'160%'}},{{'--sx':'-60%',duration:1.1,ease:'power2.inOut'}},{r2(t_+0.8)});")
-            sfx(m(r["t"]), "ping", 0.32)
+            rows.append(f'<div id="{rid}" class="eb-big">{rich_chars(r["big"])}</div>')
+            t_ = c.L(m(r["t"]))   # v2.3: letters rise softly in turn (no 3D flip, no glint band)
+            c.js.append(f"tl.fromTo('#{rid} .c',{{opacity:0,y:22,filter:'blur(8px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.6,ease:'power2.out',stagger:.03}},{t_});")
+            sfx(m(r["t"]), "ping", 0.26)
         else:
             n += 1
             sk = ""
@@ -1389,7 +1401,7 @@ def cap_html(caps):
 {FONTS}
 #root {{ position:absolute; inset:0; }}
 .cg {{ position:absolute; left:0; width:1080px; text-align:center; overflow:visible; }}
-.ct {{ display:inline-block; padding:6px 22px 10px; font-family:'Noto Sans SC'; font-weight:{ {"keyword": 800, "vlog": 900}.get(STYLE["captions"], 700) }; font-size:{ {"keyword": 60, "vlog": 58}.get(STYLE["captions"], 56) }px; line-height:1.18; color:#F7F6F2; letter-spacing:.01em;
+.ct {{ display:inline-block; padding:6px 22px 10px; font-family:'Noto Sans SC'; font-weight:{ {"keyword": 800, "vlog": 900}.get(STYLE["captions"], 600) }; font-size:{ {"keyword": 60, "vlog": 58}.get(STYLE["captions"], 56) }px; line-height:1.18; color:#F7F6F2; letter-spacing:.01em;
   text-shadow:0 2px 2px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.55),0 6px 28px rgba(0,0,0,.45); }}
 .ct .k {{ font-style:normal; color:{ {"keyword": LIME, "vlog": "#FFD84A"}.get(STYLE["captions"], "inherit") }; {"font-size:1.16em;" if STYLE["captions"] == "vlog" else ""} }}
 </style>
@@ -1539,7 +1551,8 @@ import types
 API = types.SimpleNamespace(m=m, r2=r2, sfx=sfx, mode_at=mode_at, video=video, clip_len=clip_len, CIRCLES=CIRCLES, BAND=BAND,
                             DUR=DUR, rich=rich, rich_chars=rich_chars, esc=html.escape, fit_title=fit_title,
                             media_credit=media_credit, blurred_fill=blurred_fill, MEDIA_DIR=MEDIA_DIR, CLIP_DIR=CLIP_DIR, HF=HF,
-                            wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME, BRUSH=BRUSH)
+                            wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME, BRUSH=BRUSH,
+                            ART_STYLE=STYLE.get("art", "chalk"))
 
 def main():
     comps = {}

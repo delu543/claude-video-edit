@@ -119,7 +119,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 频道外观在 `scripts/editorial.css`，分两半：`/* ==== CARDS:` 以上只进根页面（底色、头像圈、主题标签），以下只进章节子合成（卡片、素材窗口）。**页面级规则（html/body/#bg）绝不能进子合成**：子合成的不透明背景会盖住人像，整片只剩黑底。
 某一条片子的微调写在 `$P/styles/look.css`（默认留空）；要改所有片子的默认风格，直接改 skill 里的文件，并更新 design-system.md。
-文字卡讲到能画出来的概念（信息差、越来越多、变熟、钱散掉）时，给 `board` 卡加 `art=dict(kind=…)`，用 `scripts/motifs.py` 里的小插画；可复用的新插画加进 `motifs.py`。
+文字卡讲到能画出来的概念（信息差、越来越多、变熟、钱散掉）时，给 `board` 卡加 `art=dict(kind=…)`，用 `scripts/motifs.py` 里的小插画；可复用的新插画加进 `motifs.py`。插画画法按题材选（`STYLE["art"]`：讲观点默认 `chalk` 粉笔线描；严肃新闻、产品演示、数据段用精确图表或实物，不用卡通），见 toolkit.md。
 
 真正非画不可的专业图解（机制、数据关系）可以写在 `$P/scenes.py`，spec 里用 `kind="scene", fn="函数名"` 调用（函数签名 `fn(c, cd, api)`）；每条片子最多一两个，用频道同一套配色和字体。
 

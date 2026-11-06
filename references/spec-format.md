@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | `hook` | 开头大字（无底板） | `rows=[{t,text} / {t,stamp}]` |
 | （所有卡片） | 可选 `enter`：`"rise"`、`"wipe"`、`"pop"`、`"slide"`、`"drop"`，指定入场方式；不指定时自动轮换，相邻两张不重复 | |
-| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单、`{t,stamp}` 印章、`{t,big}` 大字。可选 `art=dict(kind=gap|pile|walker|pair|coins, t=…, …)`：卡片标题下的小插画（参数见 toolkit.md）|
+| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单、`{t,stamp}` 印章、`{t,big}` 大字。可选 `art=dict(kind=gap|pile|walker|pair|coins, t=…, …[, style=chalk|solid])`：卡片标题下的小插画（参数见 toolkit.md；不写 `style` 时用 `STYLE["art"]`，默认 `chalk`）。`stamp` 是结论行：浅色正文 + 画出来的箭头，`[词]` 会被手绘圈住，`{词}` 是警示（珊瑚红圈 + ✕）|
 | `news` | 新闻截图卡 | `id`（对应 news.json）, `label`, `hl=[t,...]`（第 i 个时间对应第 i 句高亮） |
 | `pill` / `pill2` | 叠在新闻卡上的数据角标 | `text,t_in` / `items=[(t,标签,值)]` |
 | `stat` | 大数字滚动 + 对比条 | `label,tag,num,suf,t_num,bars={t,label,mult}` |

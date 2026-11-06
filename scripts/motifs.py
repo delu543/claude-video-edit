@@ -13,8 +13,18 @@ Use from spec.py on an editorial board card:  art=dict(kind="gap", t=..., t_a=..
   pair    pile on the left + walker on the right in one strip: t, t_more, t_walk, t_link
   coins   t (coins land), t_gone (dissolve: "没有关系")
 Every motif is plain SVG + GSAP on transforms/opacity/stroke: deterministic and seek-safe.
-New motifs go here, one function each, same signature; register them in KINDS."""
+New motifs go here, one function each, same signature; register them in KINDS.
+
+v2.3 (2026-11-06): every motif has two styles, picked per video by topic (art=dict(..., style=...) or
+STYLE["art"] in spec.py; default "chalk"):
+  chalk  hand-drawn white lines + one gold, scribbled fill, drawn on as the words arrive (chalk.py). For
+         explanations of ideas: cognition, society, business models, careers.
+  solid  the earlier material figures (metal greys, glass, soft shadows). For a more product-like or formal register.
+Serious news, product demos and data-dense passages should not use a cartoon at all: real footage, real objects or a
+precise chart (number / stat2 / trend) instead.  The user, 2026-11-06: the chalk look is a design language, not a
+template for every video -- shared type, colour and motion rules, illustration form chosen by the content."""
 import html, math, random
+from chalk import Sketch, draw, WHITE, GOLD, GREY
 
 W, H = 820, 230
 
@@ -181,9 +191,134 @@ def coins(c, art, api):
     api.sfx(api.m(art["t"]), "pop", 0.2); api.sfx(api.m(art["t_gone"]), "whoosh", 0.12)
     return _svg(p, "".join(body))
 
-KINDS = dict(gap=gap, pile=pile, walker=walker, pair=pair, coins=coins)
+# ============================================================================================ chalk versions
+HC = 262   # chalk strips are a little taller: figures and labels need air (2026-11-06: "字稍微有一点挤")
+
+def gap_c(c, art, api):
+    p = c.uid("cg"); L = lambda t: api.r2(c.L(api.m(t))); js = c.js
+    la, lb = art.get("labels", ("他们", "老板"))
+    S = Sketch(p, W, HC)
+    for i, x in enumerate((116, 190, 264)):
+        S.person(f"{p}-p{i}", x, 204, .6)
+    S.person(f"{p}-p3", 694, 204, .62, col=GOLD)
+    S.text(f"{p}-la", 190, 250, la); S.text(f"{p}-lb", 694, 250, lb, col=GOLD)
+    S.rect(f"{p}-w", 396, 24, 30, 190, strokeWidth=3.2, **Sketch.fill(WHITE, 10, 1.2, 60))
+    sides = (("a", 304, 384, 104, WHITE), ("b", 632, 438, 132, GOLD))
+    for sd, x0, x1, y, col in sides:
+        for k in range(4):
+            S.circle(f"{p}-s{sd}{k}", x0 + (x1 - x0) * k / 4, y, 11, stroke=col, strokeWidth=3)
+        wx = 392 if sd == "a" else 430; dirn = -1 if sd == "a" else 1
+        for k in range(5):
+            a_ = -1.0 + k * .5
+            S.line(f"{p}-r{sd}", wx + dirn * 8 * math.cos(a_), y + 22 * math.sin(a_), wx + dirn * 30 * math.cos(a_), y + 40 * math.sin(a_), stroke=col, strokeWidth=2.6)
+    t = L(art["t"])
+    for i in range(4):
+        draw(js, f"#{p}-p{i}", api.r2(t + 0.12 * i), .55)
+    js.append(f"tl.fromTo('#{p}-la, #{p}-lb',{{opacity:0}},{{opacity:1,duration:.4}},{api.r2(t + .4)});")
+    draw(js, f"#{p}-w", api.r2(t + .3), .5)
+    for sd, *_ in sides:
+        key = "t_" + sd
+        if key not in art: continue
+        ts = L(art[key])
+        for k in range(4):
+            draw(js, f"#{p}-s{sd}{k}", api.r2(ts + .1 * k), .14, ease="none")
+        draw(js, f"#{p}-r{sd}", api.r2(ts + .45), .2, ease="power2.out")
+        js.append(f"tl.to('#{p}-r{sd}',{{opacity:.3,duration:.5}},{api.r2(ts + 1.0)});")
+        api.sfx(api.m(art[key]) + 0.45, "click-soft", 0.26)
+    return S.svg()
+
+def _pile_c(S, p, c, art, api, x0=0, w=380):
+    slots = [(0, 0), (1, 0), (2, 0), (3, 0), (0.5, 1), (1.5, 1), (2.5, 1), (1, 2), (2, 2), (1.5, 3)]
+    tile, gx = 50, 12
+    bx = x0 + (w - (4 * tile + 3 * gx)) / 2
+    t = c.L(api.m(art["t"])); tm = c.L(api.m(art.get("t_more", art["t"] + 1.2)))
+    times = [t, t + 0.45]; dt = 0.26
+    while len(times) < len(slots):
+        times.append(max(times[-1] + 0.1, tm + (len(times) - 2) * dt)); dt *= 0.82
+    for i, (cx, row) in enumerate(slots):
+        x = bx + cx * (tile + gx); y = 214 - (row + 1) * (tile + 8)
+        col = GOLD if i % 3 == 1 else WHITE
+        tid = f"{p}-t{i}"
+        S.rect(tid, x, y, tile, tile, stroke=col, strokeWidth=3.2, roughness=1.2)
+        S.text(tid, x + tile / 2, y + tile / 2 + 11, "!" if i % 3 == 1 else "?", size=30, col=col, weight=600, ls=0)
+        c.js.append(f"tl.fromTo('#{tid}',{{opacity:0,y:-26}},{{opacity:1,y:0,duration:.5,ease:'springSoft'}},{api.r2(times[i])});")
+        draw(c.js, f"#{tid}", api.r2(times[i]), .3)
+    api.sfx(api.m(art.get("t_more", art["t"])), "pop", 0.2)
+
+def _walker_c(S, p, c, art, api, x0=0, w=W, t_walk=None):
+    gx = [x0 + w * .62, x0 + w * .78, x0 + w * .94]
+    base = 204
+    for i, x in enumerate(gx):
+        S.person(f"{p}-g{i}", x, base, .56)
+    start, stop = x0 + w * .1, x0 + w * .42
+    S.person(f"{p}-ma", start, base, .58, "walkA", GOLD); S.attrs[f"{p}-ma"] = 'opacity="0"'
+    S.person(f"{p}-mb", start, base, .58, "walkB", GOLD)
+    hy = base - 150 * .56
+    for i, x in enumerate(gx):
+        S.curve(f"{p}-k{i}", [(stop + 16, base - 150 * .58 + 6), ((stop + x) / 2, hy - 34 - 6 * i), (x - 16, hy)], stroke=GOLD, strokeWidth=2.6, roughness=1)
+        S.circle(f"{p}-h{i}", x, hy, 44, stroke=GOLD, strokeWidth=2.2, roughness=1.6)
+    js = c.js
+    tw = c.L(api.m(t_walk if t_walk is not None else art["t"]))
+    for i in range(3):
+        draw(js, f"#{p}-g{i}", api.r2(tw - 0.4 + 0.1 * i), .5)
+    js.append(f"tl.fromTo('#{p}-mb',{{opacity:0}},{{opacity:1,duration:.25}},{api.r2(tw - 0.25)});")
+    dur, steps = 1.1, 6   # a hand-drawn walk: two drawn poses swap every step while the figure travels
+    js.append(f"tl.fromTo('#{p}-ma, #{p}-mb',{{x:0}},{{x:{stop - start:.1f},duration:{dur},ease:'power1.inOut'}},{api.r2(tw)});")
+    for k in range(steps):
+        ts = api.r2(tw + k * dur / steps)
+        js.append(f"tl.set('#{p}-ma',{{opacity:{1 if k % 2 == 0 else 0}}},{ts});")
+        js.append(f"tl.set('#{p}-mb',{{opacity:{0 if k % 2 == 0 else 1}}},{ts});")
+    end = api.r2(tw + dur)
+    js.append(f"tl.set('#{p}-ma',{{opacity:0}},{end});"); js.append(f"tl.set('#{p}-mb',{{opacity:1}},{end});")
+    tl_ = max(c.L(api.m(art.get("t_link", (t_walk if t_walk is not None else art["t"]) + 1.3))), tw + dur)
+    for i in range(3):
+        draw(js, f"#{p}-k{i}", api.r2(tl_ + 0.12 * i), .5, ease="power2.out")
+        draw(js, f"#{p}-h{i}", api.r2(tl_ + 0.12 * i + 0.35), .4)
+    api.sfx(api.m(art.get("t_link", art["t"])), "ping", 0.18)
+
+def pile_c(c, art, api):
+    p = c.uid("cp"); S = Sketch(p, W, HC); _pile_c(S, p, c, art, api, 220, 380); return S.svg()
+
+def walker_c(c, art, api):
+    p = c.uid("cw"); S = Sketch(p, W, HC); _walker_c(S, p, c, art, api); return S.svg()
+
+def pair_c(c, art, api):
+    p = c.uid("cr"); S = Sketch(p, W, HC)
+    _pile_c(S, p, c, art, api, 0, 360)
+    S.line(f"{p}-sep", 378, 40, 378, 210, stroke=GREY, strokeWidth=1.6, roughness=.8)
+    _walker_c(S, p, c, art, api, 400, 420, art["t_walk"])
+    return S.svg()
+
+def coins_c(c, art, api):
+    p = c.uid("cc"); S = Sketch(p, W, HC); js = c.js
+    rng = random.Random(23)
+    cx, base, n = W / 2, 200, 5
+    t = c.L(api.m(art["t"])); tg = c.L(api.m(art["t_gone"]))
+    dust = []
+    for i in range(n):
+        y = base - i * 25; x = cx + rng.uniform(-6, 6)
+        cid = f"{p}-c{i}"
+        S.ellipse(cid, x, y, 170, 44, stroke=GOLD, strokeWidth=3.4, **Sketch.fill(GOLD, 8, 1.6))
+        js.append(f"tl.fromTo('#{cid}',{{opacity:0,y:-30}},{{opacity:1,y:0,duration:.5,ease:'springSoft'}},{api.r2(t + 0.12 * i)});")
+        draw(js, f"#{cid}", api.r2(t + 0.12 * i), .35)
+        td = tg + 0.09 * (n - 1 - i)   # dissolve, top coin first: the coin fades and its gold drifts off as chalk dust
+        js.append(f"tl.to('#{cid}',{{opacity:0,duration:.45,ease:'power2.in'}},{api.r2(td)});")
+        for k in range(14):
+            px = x + rng.uniform(-80, 80); py = y + rng.uniform(-14, 14); r = rng.uniform(1.6, 4.2)
+            did = f"{cid}-d{k}"
+            dust.append(f'<circle id="{did}" cx="{px:.1f}" cy="{py:.1f}" r="{r:.1f}" fill="{GOLD if k % 3 else "#FFE3A6"}" opacity="0"/>')
+            dx, dy = rng.uniform(40, 200), rng.uniform(-120, -30)
+            js.append(f"tl.fromTo('#{did}',{{opacity:0,x:0,y:0}},{{keyframes:[{{opacity:.9,duration:.12}},{{opacity:0,x:{dx:.0f},y:{dy:.0f},duration:{rng.uniform(.9, 1.4):.2f},ease:'power2.out'}}]}},{api.r2(td + 0.15)});")
+    S.raw(f"{p}-dust", "".join(dust))
+    api.sfx(api.m(art["t"]), "pop", 0.18); api.sfx(api.m(art["t_gone"]), "whoosh", 0.1)
+    return S.svg()
+
+KINDS = {"solid": dict(gap=gap, pile=pile, walker=walker, pair=pair, coins=coins),
+         "chalk": dict(gap=gap_c, pile=pile_c, walker=walker_c, pair=pair_c, coins=coins_c)}
 
 def render(c, art, api):
-    if art["kind"] not in KINDS:
-        raise SystemExit(f"art kind '{art['kind']}' not in motifs.KINDS: {sorted(KINDS)}")
-    return f'<div class="eb-art">{KINDS[art["kind"]](c, art, api)}</div>'
+    style = art.get("style") or getattr(api, "ART_STYLE", "chalk")
+    kinds = KINDS.get(style)
+    if kinds is None or art["kind"] not in kinds:
+        raise SystemExit(f"art kind '{art['kind']}' / style '{style}' not in motifs.KINDS: { {k: sorted(v) for k, v in KINDS.items()} }")
+    return f'<div class="eb-art {style}">{kinds[art["kind"]](c, art, api)}</div>'
