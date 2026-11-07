@@ -28,10 +28,10 @@ def _chalk(api, t, v=0.7):
 # turns gold -- the closing line was about "a better niche": the slot is the niche. Then two short lines and one question.
 END_CSS = """
 .endsc { position:absolute; left:0; top:0; width:1080px; height:1920px; }
-.endsc .ck-wrap { position:absolute; left:80px; top:330px; width:920px; height:780px; }
-.endsc .el1 { position:absolute; left:0; width:1080px; top:1118px; text-align:center; font:600 68px 'Noto Sans SC'; color:#F4F4EF; letter-spacing:.06em; white-space:nowrap; }
+.endsc .ck-wrap { position:absolute; left:80px; top:330px; width:920px; height:780px; transform:scale(.82); transform-origin:50% 0; }   /* v2.6: drawing inside x 150..930 */
+.endsc .el1 { position:absolute; left:0; width:1080px; top:1034px; text-align:center; font:600 68px 'Noto Sans SC'; color:#F4F4EF; letter-spacing:.06em; white-space:nowrap; }
 .endsc .el1 em { font-style:normal; color:#F0B44C; }
-.endsc .el2 { position:absolute; left:0; width:1080px; top:1226px; text-align:center; font:500 38px 'Noto Sans SC'; color:rgba(244,244,239,.72); letter-spacing:.12em; white-space:nowrap; }
+.endsc .el2 { position:absolute; left:0; width:1080px; top:1140px; text-align:center; font:500 38px 'Noto Sans SC'; color:rgba(244,244,239,.72); letter-spacing:.12em; white-space:nowrap; }
 .endsc .el2 svg { display:block; margin:10px auto 0; width:300px; height:16px; overflow:visible; }
 .endsc .el2 path { fill:none; stroke:#F0B44C; stroke-width:3.2; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:0; }
 """

@@ -34,9 +34,12 @@ def r2(x): return round(x, 3)
 # off each side; its top bar (back, search) covers y < ~260, its button column covers x > ~890 from y ~930 down, and the
 # author / description / progress block covers y > ~1600 (higher with long descriptions). Third-party guides agree in
 # shape (top ~240, bottom 320-660, right column ~120-180) but disagree in numbers, so we keep a conservative margin:
-# anything that must be read or seen stays inside x 120..960, y 270..1480. Backgrounds and media may bleed to the edges.
-SAFE = dict(left=120, right=960, top=270, bottom=1480)
-CARD_W = 800          # x 130..930 (zones sit 10 px left of centre): text ends ~896, left of the app's button column
+# anything that must be read or seen stays inside the safe area. Backgrounds and media may bleed to the edges.
+# v2.6 (2026-11-06, the user: "不管它是自适应的问题还是什么问题……就算被裁掉也只会裁到人物本身，不会把文字、动画和动效给
+# 切掉了"; "不要过于居中，整体还是要保持自然"): every overlay -- text, cards, drawings, circles, labels, credits -- sits a
+# step further in, ~14 % from each side, so any app's fill crop only ever trims the presenter or the background.
+SAFE = dict(left=150, right=930, top=300, bottom=1440)
+CARD_W = 760          # x 150..910 (zones sit 10 px left of centre): text ends ~876
 
 # ---------------------------------------------------------------- modes / camera
 TR = 0.62  # mode transition length (edited s)
@@ -61,11 +64,11 @@ EDITORIAL = STYLE.get("package", "editorial") == "editorial"
 # editorial frame plan: use the whole 9:16 height, not just the middle third.
 # Avatar, content and caption spread over ~280-1510; only the platform's own text area at the bottom stays free.
 if EDITORIAL:   # v2.5: every circle inside the safe area (was 190/890 wide and 1430 low: cropped and under the app's text)
-    CIRCLES.update(AVATAR=(540, 470, 186), PIP_TL=(252, 450, 130), PIP_TR=(828, 450, 130),
-                   PIP_BL=(252, 1360, 118), PIP_BR=(828, 1360, 118))
+    CIRCLES.update(AVATAR=(540, 488, 178), PIP_TL=(272, 476, 118), PIP_TR=(808, 476, 118),
+                   PIP_BL=(272, 1336, 106), PIP_BR=(808, 1336, 106))
 CAP_TOP = {"FULL": 1240, "AVATAR": 1258, "PIP_TL": 1258, "PIP_TR": 1258, "PIP_BL": 1182, "PIP_BR": 1182, "GFX": 1258}
 if EDITORIAL:
-    CAP_TOP.update(AVATAR=1396, PIP_TL=1340, PIP_TR=1340, GFX=1330, PIP_BL=1158, PIP_BR=1158)
+    CAP_TOP.update(AVATAR=1370, PIP_TL=1330, PIP_TR=1330, GFX=1330, PIP_BL=1158, PIP_BR=1158)
 MODES = [(m(x[0]), LEGACY.get(x[1], x[1])) for x in spec.MODES]
 TRANS = {round(m(x[0]), 3): x[2] for x in spec.MODES if len(x) > 2}   # per-switch transition style, when given
 
@@ -220,7 +223,7 @@ def zone_style(md, w=CARD_W):
     if md == "FULL": return f"left:{left}px;width:{w}px;bottom:{1920-1226}px;"
     if md in ("PIP_BL", "PIP_BR"): return f"left:{left}px;width:{w}px;top:300px;"
     if md in ("PIP_TL", "PIP_TR"): return f"left:{left}px;width:{w}px;top:600px;"
-    return f"left:{left}px;width:{w}px;top:{AV_CY+AV_R+44}px;"
+    return f"left:{left}px;width:{w}px;top:{(CIRCLES['AVATAR'][1] + CIRCLES['AVATAR'][2] + 34) if EDITORIAL else AV_CY + AV_R + 44}px;"
 
 # ---------------------------------------------------------------- card builders
 class Comp:
@@ -389,7 +392,7 @@ def fit_text(text, width, fs_max, kind):
         l, r = sp
         fs2 = min(fs_max, int(width / max(1.0, max(glyph_w(l), glyph_w(r)) * 1.02)))
         if fs2 >= floor:
-            print(f"   two balanced lines at {fs2}px (one line would be {fs}px): {l} / {r}")
+            print(f"!! two lines at {fs2}px (one line would be {fs}px): {l} / {r} -- prefer shortening it in spec.py (the user: no new line breaks)")
             return fs2, f'<span style="white-space:nowrap">{rich_chars(l)}</span><br><span style="white-space:nowrap">{rich_chars(r)}</span>'
     raise SystemExit(f"!! '{text}' does not fit one line at >= {floor}px nor two balanced lines -- shorten it in spec.py")
 
@@ -403,17 +406,17 @@ def build_hook(c, cd):
             row_in(c, rid, m(r["t"]), "stamp")
         else:
             # one line, never a stranded last glyph: shrink long lines to fit the 900 px card (86 px max)
-            fs, body = fit_text(r["text"], CARD_W - 20, 86, "hook")
+            fs, body = fit_text(r["text"], SAFE["right"] - SAFE["left"] - 10, 86, "hook")
             rows.append(f'<div id="{rid}" class="hookline" style="font-size:{fs}px">{body}</div>')
             row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.18, 0.05)
-    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook")
+    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook", w=SAFE["right"] - SAFE["left"])
 
 _np = os.path.join(HF, "assets/news/news.json")
 NEWS = json.load(open(_np)) if os.path.exists(_np) else {}
 def build_news(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     n = NEWS[cd["id"]]
-    W = CARD_W - 20   # v2.5: the screenshot follows the card width (a fixed 880 poked out of the narrower safe-area card)
+    W = CARD_W - 40   # the screenshot follows the card: card (CARD_W + 20) minus its 30 px side padding
     H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(mode_at(a + 0.01), 400)   # screenshot window per layout
     facts = cd.get("facts") or []
     if facts: H -= 110   # v2.4: the fact line lives inside the card, the window gives it the room
@@ -450,7 +453,7 @@ def build_news(c, cd):
             c.js.append(f"tl.fromTo('#{fid}',{{opacity:0,y:14}},{{opacity:1,y:0,duration:.5,ease:'power2.out'}},{c.L(m(t))});")
             sfx(m(t), "pop", 0.22)
         inner += f'<div class="nfacts">{"".join(fs_)}</div>'
-    kid = wrap_card(c, cd, a, b, inner, w=CARD_W + 40)
+    kid = wrap_card(c, cd, a, b, inner, w=CARD_W + 20)
     c.js.append(f"tl.fromTo('#{kid}-in',{{rotationX:22,transformPerspective:1400}},{{rotationX:0,duration:.9,ease:'expo.out'}},{c.L(a)});")
     c.js.append(f"tl.fromTo('#{cid}-pan',{{y:0}},{{y:0,duration:.01}},{c.L(a)});")
     for t, pan in pans:
@@ -561,9 +564,9 @@ def build_question2(c, cd):
     t, s = cd["lead"]
     rid = c.uid("ql"); rows.append(f'<div class="leadw"><div id="{rid}" class="lead"><i></i><span>{html.escape(s)}</span><i></i></div></div>'); row_in(c, rid, m(t))
     for t, s in cd["q"]:
-        rid = c.uid("qq"); fs, body = fit_text(s, CARD_W - 20, 96, "q2"); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
+        rid = c.uid("qq"); fs, body = fit_text(s, SAFE["right"] - SAFE["left"] - 10, 96, "q2"); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
         sfx(m(t), "ping", 0.3)
-    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook q2c")
+    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook q2c", w=SAFE["right"] - SAFE["left"])
 
 def build_chapter(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
@@ -685,7 +688,7 @@ def build_ledger(c, cd):
              f'<div class="bcols"><div class="bc"><div class="bct r">{cols[0]}</div><i></i><i></i><i></i></div>'
              f'<div class="bc"><div class="bct l">{cols[1]}</div><i></i><i></i><i></i></div></div>'
              f'<div id="{sk}" class="tok r">{toks[0]}</div><div id="{tr}" class="tok l">{toks[1]}</div></div>')
-    wrap_card(c, cd, a, b, inner, w=CARD_W + 40)
+    wrap_card(c, cd, a, b, inner, w=CARD_W + 20)
     for i_, t in ((up, cd["up_t"]), (dn, cd["down_t"])):
         row_in(c, i_, m(t)); sfx(m(t), "ping", 0.25)
     c.js.append(f"tl.fromTo('#{book}',{{opacity:0,y:30,rotationX:30,transformPerspective:1200}},{{opacity:1,y:0,rotationX:0,duration:.8,ease:'expo.out'}},{T(cd['book_t'])});")
@@ -811,7 +814,7 @@ BAND = {"GFX": (500, 680), "FULL": (0, 1920), "PIP_TL": (600, 600), "PIP_TR": (6
 if EDITORIAL:   # footage windows grow into the frame plan above (avatar 280-560, window 620-1300, caption 1360)
     BAND.update(GFX=(560, 720), PIP_TL=(620, 680), PIP_TR=(620, 680), AVATAR=(720, 640))
 
-def fit_title(t, cap=140, width=960):
+def fit_title(t, cap=140, width=780):
     """font size so a .tc-t line (letter-spacing .12em) fits inside the frame"""
     n = len(re.sub(r"[\[\]{}]", "", t))
     return min(cap, int(width / max(1, n * 1.12)))
@@ -1196,7 +1199,7 @@ def build_board_ed(c, cd):
             txt = html.escape(raw)
             body = re.sub(r"\[(.+?)\]", lambda mm: f'<em class="cr">{mm.group(1)}{RING}</em>', txt)
             n_ = len(re.sub(r"[\[\]\s]", "", raw)) + (1.0 if "[" in raw else 0.4)   # one line, never a stranded glyph
-            fs = min(56, int(700 / max(1.0, n_ * 1.04)))
+            fs = min(56, int((CARD_W - 120) / max(1.0, n_ * 1.04)))
             rows.append(f'<div id="{rid}" class="eb-con{" warn" if warn else ""}">{CROSS if warn else ARROW}<b style="font-size:{fs}px">{body}</b></div>')
             t_ = c.L(m(r["t"]))
             c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,y:16,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.7,ease:'springSoft'}},{t_});")
@@ -1486,7 +1489,9 @@ def cap_html(caps):
             else:
                 spans.append(html.escape(marked[j])); j += 1
         cid = f"cap{i}"
-        rows.append(f'<div id="{cid}" class="clip cg" data-start="{r2(a)}" data-duration="{r2(b-a)}" data-track-index="0" style="top:{top}px"><span class="ct">{"".join(spans)}</span></div>')
+        base = {"keyword": 60, "vlog": 58}.get(STYLE["captions"], 56)
+        cfs = min(base, max(44, int((SAFE["right"] - SAFE["left"] - 50) / max(1.0, glyph_w(txt) * 1.02))))   # v2.6: stays in the safe width
+        rows.append(f'<div id="{cid}" class="clip cg" data-start="{r2(a)}" data-duration="{r2(b-a)}" data-track-index="0" style="top:{top}px"><span class="ct" style="font-size:{cfs}px">{"".join(spans)}</span></div>')
         if STYLE["captions"] in ("keyword", "vlog") and 'class="k"' in "".join(spans):
             js.append(f"tl.fromTo('#{cid} .ct',{{opacity:0,y:14,scale:1.06,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.22,ease:'back.out(2)'}},{r2(a)});")
         else:
