@@ -152,8 +152,15 @@ if tl is not None and abs(tl - DUR) > 0.1:   # AAC adds up to ~70 ms of padding 
 tail, how = voice_tail()
 if tail is not None:
     print(f"\nending: {tail:.2f}s after the last word ({how}; target 0.8-1.5 s)")
+    if getattr(spec, "END_TAIL", 0):
+        print(f"  + END_TAIL {spec.END_TAIL:.1f}s held end card (recap) after that, music only")
     if tail < 0: print("  !! the voice is still talking when the film ends — the last word is cut off; re-run prep.sh (v1.10)")
     elif tail < 0.6: print("  !! the film stops on the last syllable — re-run prep.sh (cuts.py keeps a 1 s tail since v1.10) or TAIL_PAD=1.2")
+# v2.8 golden 3 s: frame 0 must carry a hook, and the first 3 s must already move
+first = min(spec.CARDS, key=lambda c: c["t0"])
+ev3 = [t for t in ev if t < 3.0] + ([0.7] if spec.MODES[0][1] == "FULL" else [])   # build.py opens on a camera settle (0-1.4 s)
+print(f"opening: first card at {m(first['t0']):.2f}s ({first['kind']}), {len(ev3)} visual events in the first 3 s"
+      + ("" if m(first["t0"]) <= 0.35 and len(ev3) >= 2 else "  !! frame 0 needs a hook and the first 3 s at least 2 changes"))
 
 print("\nvariety:")
 # the same footage or photo twice in one film reads as padding (user: "真实的视频、图片素材尽量不要重复")

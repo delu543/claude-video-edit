@@ -133,3 +133,11 @@ dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<m
 **Trimming an improvised talk**: `python3 -I scripts/trim_suggest.py` lists repeated, filler-only and restarted sentences (source seconds). It changes nothing; cuts the user approves go into `DROPS`.
 
 **Chalk figures in a stage**: `("figure", x, y, s, {"t":…, "kind": "adult"|"child"|"strong", "dir": 1|-1, "col": …, "fill": bool, "gun_t": t, "gun_s": k, "drop": True, "fall": px})` -- feet at (x, y); `gun_t` raises the front arm and draws a pistol in the hand; `drop` makes it fall in and land (use for "few → many" waves). Moves can target a part: `"kid:0-gun"`.
+
+## v2.8 additions: retention and saves
+
+- `END_TAIL = 5.5` (seconds): the film holds after the last word with music only (bgm_join covers it; re-run bgm_join + bgm_mix after setting it).
+- First hook at `t0=0.0` with a row at `t=0.0` is drawn at frame 0 with no entrance (build marks it `_instant`); give it a small topic line (`rows=[dict(t=0, text="AI 时代"), dict(t=0, text="答案 [最不稀缺]")]`).
+- `kind="hook", kicker="缺口发现力 · 练法 1"`: a small label above the headline that marks a method / takeaway.
+- `kind="number", items=["…", "…"], items_t=…, promise="文末 · 一张能力清单"`: a roadmap of what is coming, and the payoff the viewer gets for staying.
+- `kind="recap"` (stage.py `build_recap`): `kicker`, optional `art=[chalk ops]` + `art_h`, `items=[dict(t, key, name, parts=[(t, text), …])]`, `lines=[(t, text), …]`, `q=(t, text)`, `t1=9999` = to the end of the film incl. END_TAIL, `top=` to move the block.

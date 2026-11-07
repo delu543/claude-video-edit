@@ -22,12 +22,17 @@ def style(name):
         css = css.replace("#F4FFC4", hx(0.72)).replace("#9DC21A", hx(-0.28))   # light / dark stops of the accent gradients
     return css
 DUR = round(sum(b - a for a, b in K) - 0.02, 2)
+# v2.8: a film may hold a few silent seconds after the last word (music only) so an end card -- the structured
+# recap viewers save -- can be read and screenshot. spec.END_TAIL seconds; FILM is the full length.
+END_TAIL = float(getattr(spec, "END_TAIL", 0) or 0)
+FILM = round(DUR + END_TAIL, 2)
 _m = m
 def m(t): return min(DUR, _m(t))   # a closing card may say t1=9999 ("to the end"); never run past the film
 LIME, RED, INK, PAPER = "#D4FF3A", "#FF5A3C", "#0B0C0F", "#F5F3EE"
 LIME = (getattr(spec, "THEME", {}) or {}).get("accent") or ("#F0B44C" if (getattr(spec, "STYLE", {}) or {}).get("package", "editorial") == "editorial" else LIME)   # JS highlights follow the accent
 
 def r2(x): return round(x, 3)
+def ease_io(u): return 4 * u ** 3 if u < .5 else 1 - (-2 * u + 2) ** 3 / 2
 
 # ---------------------------------------------------------------- platform safe area (v2.5, 2026-11-06)
 # Measured on a published film (视频号 / 抖音 on a 19.5:9 iPhone): the app fills the screen height and crops ~50-60 px
@@ -135,7 +140,12 @@ PUNCH = [(m(a), s, (m(e) if e else None)) for a, s, e in spec.PUNCH]
 
 DRIFT, DRIFT_T = 0.022, 7.0   # slow push-in: +2.2% over 7 s, reset on every reframe
 
+OPEN_SETTLE = 1.4   # v2.8 golden 3 s: the film opens already in motion -- slightly pushed in, settling
 def full_scale(t):
+    k = (1 + 0.07 * (1 - ease_io(t / OPEN_SETTLE))) if t < OPEN_SETTLE and spec.MODES[0][1] == "FULL" else 1.0
+    return k * _full_scale(t)
+
+def _full_scale(t):
     for a, s, e in PUNCH:
         if a <= t < (e if e else a + 0.01):
             return s * (1 + DRIFT * min(1, (t - a) / DRIFT_T))
@@ -162,7 +172,6 @@ def pose(md, t):
     s = 0.42 * r / 196
     return dict(s=s, tx=cx, ty=cy + 0.22 * fh_at(t) * s, clip=(cy - r, 1080 - cx - r, 1920 - cy - r, cx - r, r))
 
-def ease_io(u): return 4 * u ** 3 if u < .5 else 1 - (-2 * u + 2) ** 3 / 2
 
 def cam_at(t):
     md = mode_at(t)
@@ -303,7 +312,9 @@ def wrap_card(c, card, a, b, inner, glass=True, md=None, w=CARD_W, extra_cls="")
                   + (f'<i class="tk tl"></i><i class="tk tr"></i><i class="tk bl"></i><i class="tk br"></i><i id="{cid}-scan" class="scan"></i>' if chrome else "")
                   + inner + "</div></div></div>")
     la = c.L(a); lb = c.L(b)
-    if isinstance(card, dict) and card.get("_from_depth") and EDITORIAL:   # v2.7: focus pulls onto it from the previous card
+    if isinstance(card, dict) and card.get("_instant"):   # v2.8: the opening card is already there at frame 0
+        pass
+    elif isinstance(card, dict) and card.get("_from_depth") and EDITORIAL:   # v2.7: focus pulls onto it from the previous card
         c.js.append(f"tl.fromTo('#{cid}-in',{{opacity:0,scale:1.07,filter:'blur(12px)'}},{{opacity:1,scale:1,filter:'blur(0px)',duration:.85,ease:'power3.out'}},{la});")
     else:
         c.js.append(f"tl.fromTo('#{cid}-in',{pick_enter(card)},{la});")
@@ -521,7 +532,8 @@ def build_hook_ed(c, cd):
         if small:   # the set-up line: quiet spaced sans, so the punch line below carries the weight
             fs = min(46, max(36, int(W_ / max(1.0, glyph_w(r["text"]) * 1.2))))
             rows.append(f'<div id="{rid}" class="hd-set" style="font-size:{fs}px">{rich(r["text"])}</div>')
-            c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,scaleX:1.12,y:10,filter:'blur(6px)'}},{{opacity:1,scaleX:1,y:0,filter:'blur(0px)',duration:.8,ease:'power3.out'}},{c.L(max(a, m(r['t'])))});")
+            if not (cd.get("_instant") and m(r["t"]) <= 0.35):
+                c.js.append(f"tl.fromTo('#{rid}',{{opacity:0,scaleX:1.12,y:10,filter:'blur(6px)'}},{{opacity:1,scaleX:1,y:0,filter:'blur(0px)',duration:.8,ease:'power3.out'}},{c.L(max(a, m(r['t'])))});")
             continue
         cap = {"punch": 108, "setup": 104, "pair": 92, "rule": 80}[lay]
         if lay == "rule" and k == len(tx) - 1: cap = 92
@@ -534,8 +546,15 @@ def build_hook_ed(c, cd):
             c.js.append(f"tl.fromTo('#{hid}',{{scaleX:0}},{{scaleX:1,duration:.5,ease:'power2.out'}},{c.L(max(a, m(r['t']) - 0.15))});")
         rows.append(f'<div id="{rid}" class="hd-l{" last" if k == len(tx) - 1 else ""}" style="font-size:{fs}px">'
                     f'<span style="white-space:nowrap">{body}</span></div>')
-        row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.16, 0.05)
-    style_ = f"--gap:{HEAD_GAP}px"
+        if cd.get("_instant") and m(r["t"]) <= 0.35:
+            sfx(0.02, "impact-bass-1", 0.10)   # a soft hit on frame 0: sound and picture start together
+        else:
+            row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.16, 0.05)
+    if cd.get("kicker"):   # v2.8: a small label that marks a method / takeaway ("缺口发现力 · 练法 1") -- the same names the recap uses
+        kid_ = c.uid("hk")
+        rows.insert(0, f'<div id="{kid_}" class="hd-kick"><i></i>{html.escape(cd["kicker"])}</div>')
+        if not cd.get("_instant"):
+            c.js.append(f"tl.fromTo('#{kid_}',{{opacity:0,y:10}},{{opacity:1,y:0,duration:.5,ease:'power2.out'}},{c.L(a + 0.05)});")
     cid = wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls=f"hook hd hd-{lay}", w=SAFE["right"] - SAFE["left"])
     c.js.extend(extra_js)
     return cid
@@ -1093,6 +1112,14 @@ def build_number(c, cd):
     inner = (f'<div class="nb-l">{html.escape(cd.get("label", ""))}</div>'
              f'<div class="nb-v">{html.escape(cd.get("prefix", ""))}<span class="nb-digits">{"".join(cols)}</span><span class="nb-u">{html.escape(cd.get("unit", ""))}</span></div>'
              f'<div class="nb-e">{html.escape(cd.get("en", ""))}</div>')
+    if cd.get("promise"):   # v2.8: what the viewer takes away if they stay (e.g. "文末 · 一张能力清单")
+        pr = c.uid("pr")
+        inner += f'<div id="{pr}" class="nb-pr"><i></i>{html.escape(cd["promise"])}<i></i></div>'
+        c.js.append(f"tl.fromTo('#{pr}',{{opacity:0,y:10}},{{opacity:1,y:0,duration:.6,ease:'power2.out'}},{c.L(m(cd.get('promise_t', cd.get('items_t', cd['t0'])))) + 1.6});")
+    if cd.get("items"):   # v2.8 roadmap: name what is coming, so the structure is clear from the start
+        rm = c.uid("rm")
+        inner += (f'<div id="{rm}" class="nb-rm">' + '<i class="sep"></i>'.join(f'<span><b>{"①②③④⑤"[k]}</b>{html.escape(x)}</span>' for k, x in enumerate(cd["items"])) + '</div>')
+        c.js.append(f"tl.fromTo('#{rm} span',{{opacity:0,y:12}},{{opacity:1,y:0,duration:.5,ease:'power2.out',stagger:.25}},{c.L(m(cd.get('items_t', cd.get('t_in', cd['t0']))) + 0.9)});")
     kid = wrap_card(c, cd, a, b, inner, glass=False, extra_cls="nb", w=1000)
     lt = c.L(t_in)
     # roll every digit column to its value, rightmost digit settling first (seek-safe: plain fromTo per strip)
@@ -1480,6 +1507,7 @@ def build_clip(c, cd):
 
 import stage as STAGE
 def build_stage(c, cd): return STAGE.build(c, cd, API)
+def build_recap(c, cd): return STAGE.build_recap(c, cd, API)
 
 def build_scene(c, cd):
     """a project scene: scenes.py defines def <fn>(c, cd, api) and writes c.html / c.js itself"""
@@ -1494,7 +1522,7 @@ BUILDERS = dict(board=build_board, hook=build_hook, news=build_news, stat=build_
                 chapter=build_chapter, swap=build_swap, trend=build_trend, dumbbell=build_dumbbell,
                 ledger=build_ledger, grid=build_grid, jobs=build_jobs, versus=build_versus, finale=build_finale)
 BUILDERS.update(BUILDERS_EXTRA)
-BUILDERS.update(clip=build_clip, scene=build_scene, stage=build_stage)
+BUILDERS.update(clip=build_clip, scene=build_scene, stage=build_stage, recap=build_recap)
 if EDITORIAL:
     BUILDERS.update(board=build_board_ed, trend=build_trend_ed)
 
@@ -1848,8 +1876,8 @@ def build_root(keys, chapters):
     hosts.append(f'<div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-start="0" data-duration="{DUR}" data-track-index="20" data-track-kind="captions" data-width="1080" data-height="1920"></div>')
     sounds, lanes = [], [0.0] * 12
     for i, (t, name, vol) in enumerate(sorted(SFX)):
-        if t >= DUR - 0.3: continue
-        d = min(SFX_DUR[name], DUR - t)
+        if t >= FILM - 0.3: continue
+        d = min(SFX_DUR[name], FILM - t)
         lane = next(j for j in range(12) if lanes[j] <= t + 1e-3); lanes[lane] = t + d
         sounds.append(f'<audio id="sx{i}" class="clip" src="assets/sfx/{name}.mp3" data-start="{t}" data-duration="{r2(d)}" data-track-index="{30 + lane}" data-volume="{vol}"></audio>')
     root_css = FONTS + style("root.css")
@@ -1888,9 +1916,10 @@ def build_root(keys, chapters):
     bgm = getattr(spec, "BGM", None)   # dict(src="assets/bgm/x.mp3", volume=0.12, start=0)
     if bgm:
         # fade the bed out across the held beat after the last word (starts ~0.5 s before the voice stops)
-        fade_out = 2.5 if VOICE_END is None else r2(min(2.5, max(1.2, DUR - VOICE_END + 0.5)))
-        sounds.append(f'<audio id="bgm" class="clip" src="{bgm["src"]}" data-start="0" data-duration="{DUR}" data-media-start="{bgm.get("start", 0)}" '
-                      f'data-track-index="40" data-volume="{bgm.get("volume", 0.12)}" data-fade-in="1.2" data-fade-out="{fade_out}"></audio>')
+        fade_out = 2.5 if VOICE_END is None else r2(min(2.5, max(1.2, FILM - VOICE_END + 0.5)))
+        if END_TAIL: fade_out = 2.8   # the music resolves under the held end card
+        sounds.append(f'<audio id="bgm" class="clip" src="{bgm["src"]}" data-start="0" data-duration="{FILM}" data-media-start="{bgm.get("start", 0)}" '
+                      f'data-track-index="40" data-volume="{bgm.get("volume", 0.12)}" data-fade-in="0.25" data-fade-out="{fade_out}"></audio>')
     doc = f"""<!doctype html>
 <html lang="zh-CN" data-resolution="portrait">
 <head>
@@ -1902,7 +1931,7 @@ def build_root(keys, chapters):
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="{DUR}" data-width="1080" data-height="1920">
+<div id="root" data-composition-id="main" data-start="0" data-duration="{FILM}" data-width="1080" data-height="1920">
   <div id="bg"><i class="glow"></i><i class="glow2"></i>{ground_html}</div>
   <div id="avDeco"><div id="avGlow" class="avgrid"></div><div id="ring"><i id="ringd"></i><i class="ring2"></i></div><div id="avLab" class="avlab"><i class="rd"></i>LIVE · 讲解中</div></div>
   <div id="camWin"><div id="cam">
@@ -1931,22 +1960,28 @@ window.__timelines["main"] = tl;
 
 import types
 API = types.SimpleNamespace(m=m, r2=r2, sfx=sfx, mode_at=mode_at, video=video, clip_len=clip_len, CIRCLES=CIRCLES, BAND=BAND,
-                            DUR=DUR, rich=rich, rich_chars=rich_chars, esc=html.escape, fit_title=fit_title,
+                            DUR=DUR, FILM=FILM, rich=rich, rich_chars=rich_chars, esc=html.escape, fit_title=fit_title,
                             media_credit=media_credit, blurred_fill=blurred_fill, MEDIA_DIR=MEDIA_DIR, CLIP_DIR=CLIP_DIR, HF=HF,
                             wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME, BRUSH=BRUSH,
                             ART_STYLE=STYLE.get("art", "chalk"), PROJECT_SCENES=PROJECT_SCENES,
-                            mono_full=mono_copy_full, screen_text=screen_text, SAFE=SAFE, CAP_TOP=CAP_TOP, ZONES=ZONES)
+                            mono_full=mono_copy_full, screen_text=screen_text, SAFE=SAFE, CAP_TOP=CAP_TOP, ZONES=ZONES,
+                            glyph_w=glyph_w, rich_head=rich_head)
 
 def main():
     comps = {}
     bounds = []
     for i, (cid, st, num, title, *_en) in enumerate(spec.CHAPTERS):
         a = m(st) if i else 0.0
-        b = m(spec.CHAPTERS[i + 1][1]) if i + 1 < len(spec.CHAPTERS) else DUR
+        b = m(spec.CHAPTERS[i + 1][1]) if i + 1 < len(spec.CHAPTERS) else FILM
         comps[cid] = Comp(cid, a, b)
         bounds.append((cid, a, b))
     read_time_pass()
     material_gate()
+    first = min(spec.CARDS, key=lambda c: c["t0"])
+    if m(first["t0"]) <= 0.35 and first["kind"] == "hook":
+        first["_instant"] = True   # v2.8: frame 0 already carries the hook (feeds autoplay frame 0 first)
+    elif EDITORIAL:
+        print(f"!! opening: the first card lands at {m(first['t0']):.2f}s -- frame 0 shows no hook; start a headline at 0 (golden 3 s)")
     HAND = ("board", "hook", "question2", "trend", "number", "stat2", "versus")
     for i, cd in enumerate(spec.CARDS):   # v2.7: back-to-back cards in the same layout hand over in depth
         nx = spec.CARDS[i + 1] if i + 1 < len(spec.CARDS) else None
@@ -1964,7 +1999,7 @@ def main():
         for h in c.html:
             mm = re.search(r'data-start="([\d.]+)" data-duration="([\d.]+)"', h)
             if mm: last = max(last, a + float(mm.group(1)) + float(mm.group(2)))
-        out_bounds.append((cid, a, min(DUR, last)))
+        out_bounds.append((cid, a, min(FILM, last)))
         write_comp(c)
     caps = captions()
     caps, hid = dedupe_captions(caps)
@@ -1995,6 +2030,6 @@ def main():
         os.makedirs(os.path.join(HF, "assets", "icons"), exist_ok=True)
         json.dump({k: icons.credit(k) for k in sorted(STAGE.ICON_USED)}, open(os.path.join(HF, "assets", "icons", "CREDITS.json"), "w"), ensure_ascii=False, indent=1)
     open(os.path.join(HF, "check_at.txt"), "w").write(",".join(str(x) for x in sorted(set(at))))
-    print("DUR", DUR, "captions", len(caps), "sfx", len(SFX), "cards", len(spec.CARDS), "| settled samples:", len(at), "-> hf/check_at.txt")
+    print("DUR", DUR, ("+ tail %.1f" % END_TAIL) if END_TAIL else "", "captions", len(caps), "sfx", len(SFX), "cards", len(spec.CARDS), "| settled samples:", len(at), "-> hf/check_at.txt")
 
 main()

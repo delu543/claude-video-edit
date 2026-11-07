@@ -89,7 +89,7 @@ try:
     for cd in spec.CARDS:
         if cd["kind"] == "titlecard": lifts.append((tm(cd["t0"]) - 0.3, tm(cd["t1"]), 4.0))
         if cd["kind"] == "finale": lifts.append((tm(cd.get("t_end", cd["t0"])), 1e9, 5.0))
-        if cd["kind"] == "scene" and cd.get("fn") == "ending": lifts.append((tm(cd["t0"]), 1e9, 5.0))
+        if (cd["kind"] == "scene" and cd.get("fn") == "ending") or cd["kind"] == "recap": lifts.append((tm(cd["t0"]), 1e9, 5.0))   # v2.8: the recap card is the ending
     ch = os.path.join("src", "music", "changes.json")
     if os.path.exists(ch):
         lifts += [(c_["t"] - 0.5, c_["t"] + 2.5, 3.0) for c_ in json.load(open(ch))]

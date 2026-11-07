@@ -50,7 +50,12 @@ for a in args[1:]:
     mm = re.fullmatch(r"(.+?)@([\d.]+)(?::\+([\d.]+))?(?:/(xfade|cut|dip))?", a)
     if mm and os.path.exists(mm.group(1)):
         parts.append(dict(f=mm.group(1), start=m(float(mm.group(2))), off=float(mm.group(3) or 0), mode=mm.group(4) or "xfade"))
-total = sum(b - a for a, b in K) + 2.0
+try:
+    import spec as _spec
+    _TAIL = float(getattr(_spec, "END_TAIL", 0) or 0)   # v2.8: the bed also covers the held end card
+except Exception:
+    _TAIL = 0.0
+total = sum(b - a for a, b in K) + _TAIL + 2.0
 for p in parts:
     if p["f"] in peaks:
         t, src = peaks[p["f"]]; p["off"] = max(0.0, t - (m(src) - p["start"]))

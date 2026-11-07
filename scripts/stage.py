@@ -426,3 +426,71 @@ def r2_(x): return round(x, 3)
 
 def op_shoulder(o, l, g):
     return "0 0"
+
+
+def build_recap(c, cd, A):
+    """v2.8 structured memory card at the end -- the thing viewers save.
+    The user, 2026-11-07: "把能力提炼成一张清晰的结构化记忆卡……让观众一眼看清核心要点，感知到这段内容值得反复回看".
+    spec:
+      dict(kind="recap", ch=..., t0=<source s>, t1=9999,            # 9999 = to the end of the film (incl. END_TAIL)
+           kicker="AI 时代 · 稀缺能力清单",
+           art=[chalk ops], art_t=<s>,                              # optional small picture of the film's central image
+           items=[dict(t=<s>, key="a", name="缺口发现力", parts=[(t, "记录日常抱怨"), (t, "区分个体 / 共性需求")]), ...],
+           lines=[(t, "不必和 AI 比输出答案的速度"), (t, "用这两项能力 建立你的[护城河]")],
+           q=(t, "这两种能力，你先练哪一个？"))
+    Rules: every word comes from what was said (distilled, never new claims); names match the chapter cards; 2-4 items,
+    each "name = action + action"; it assembles on the words and then holds still for the last >= 2 s (screenshot)."""
+    m, r2, esc = A.m, A.r2, A.esc
+    a = m(cd["t0"]); b = A.FILM if cd.get("t1", 9999) >= 9999 else m(cd["t1"])
+    rid = c.uid("rc"); L = lambda t: r2(c.L(m(t)))
+    js = c.js
+    W = 760
+    rows = [f'<div id="{rid}-k" class="rc-k"><i></i><span>{esc(cd.get("kicker", ""))}</span><i></i></div>']
+    art_svg = ""
+    if cd.get("art"):
+        el = f"{rid}-art"
+        art_svg = _chalk(A, c, el, dict(chalk=cd["art"], t=cd.get("art_t", cd["t0"]), gold=True), {}, L)
+        rows.append(f'<div class="rc-art" style="height:{cd.get("art_h", 170)}px"></div>')
+    for k, it in enumerate(cd["items"]):
+        iid = f"{rid}-i{k}"
+        parts = it["parts"]
+        # one action per line ("= …" then "+ …"): larger type, scannable, nothing squeezed onto one long line
+        fs = max(32, min(44, int((W - 120) / max(1.0, max(A.glyph_w(p) for _, p in parts) + 1.4))))
+        ph = "".join(f'<div class="rc-pl"><em id="{iid}-{"eq" if j == 0 else "pl" + str(j)}" class="rc-op">{"=" if j == 0 else "+"}</em>'
+                     f'<span id="{iid}-p{j}" class="rc-pt">{A.rich(p)}</span></div>' for j, (_, p) in enumerate(parts))
+        rows.append(f'<div id="{iid}" class="rc-it">'
+                    f'<div class="rc-h"><span class="rc-i">{esc(it.get("key", "abcd"[k]))}</span><b class="rc-n">{A.rich_chars(it["name"])}</b></div>'
+                    f'<div class="rc-p" style="font-size:{fs}px">{ph}</div></div>')
+        if k < len(cd["items"]) - 1: rows.append(f'<i id="{rid}-d{k}" class="rc-div"></i>')
+        ti = L(it["t"])
+        js.append(f"tl.fromTo('#{iid} .rc-i',{{opacity:0,scale:.6}},{{opacity:1,scale:1,duration:.45,ease:'back.out(2)'}},{ti});")
+        js.append(f"tl.fromTo('#{iid} .rc-n .c',{{opacity:0,y:18,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.55,ease:'power2.out',stagger:.04}},{ti});")
+        A.sfx(m(it["t"]), "pop", 0.2)
+        js.append(f"tl.fromTo('#{iid}-eq',{{opacity:0,x:-10}},{{opacity:1,x:0,duration:.35,ease:'power2.out'}},{L(parts[0][0])});")
+        for j, (tp, _) in enumerate(parts):
+            if j: js.append(f"tl.fromTo('#{iid}-pl{j}',{{opacity:0,scale:.4}},{{opacity:1,scale:1,duration:.3,ease:'back.out(2.5)'}},{r2(L(tp) - .1)});")
+            js.append(f"tl.fromTo('#{iid}-p{j}',{{opacity:0,x:16,filter:'blur(6px)'}},{{opacity:1,x:0,filter:'blur(0px)',duration:.5,ease:'power2.out'}},{L(tp)});")
+        if k < len(cd["items"]) - 1:
+            js.append(f"tl.fromTo('#{rid}-d{k}',{{scaleX:0}},{{scaleX:1,duration:.6,ease:'power2.inOut'}},{r2(ti + .3)});")
+        A.screen_text(m(it["t"]), b, it["name"] + "".join(p for _, p in parts))
+    if cd.get("lines"):
+        ls = []
+        for j, (tl_, s_) in enumerate(cd["lines"]):
+            body, kj = A.rich_head(c, s_, tl_)
+            js.extend(kj)
+            ls.append(f'<div id="{rid}-l{j}" class="rc-l"><span style="white-space:nowrap">{body}</span></div>')
+            js.append(f"tl.fromTo('#{rid}-l{j} .c',{{opacity:0,y:20,filter:'blur(8px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.55,ease:'power2.out',stagger:.03}},{L(tl_)});")
+            A.screen_text(m(tl_), b, s_)
+        rows.append('<div class="rc-ls">' + "".join(ls) + '</div>')
+    if cd.get("q"):
+        tq, sq = cd["q"]
+        rows.append(f'<div id="{rid}-q" class="rc-q"><i></i><span>{esc(sq)}</span><i></i></div>')
+        js.append(f"tl.fromTo('#{rid}-q',{{opacity:0,y:12}},{{opacity:1,y:0,duration:.6,ease:'power2.out'}},{L(tq)});")
+    c.html.append(f'<div id="{rid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b - a)}" data-track-index="6">'
+                  + (f'<div class="rc-artl">{art_svg}</div>' if art_svg else "")
+                  + f'<div id="{rid}-c" class="rc" style="top:{cd.get("top", 330)}px">{"".join(rows)}</div></div>')
+    js.append(f"tl.fromTo('#{rid}-k',{{opacity:0,y:-10}},{{opacity:1,y:0,duration:.6,ease:'power2.out'}},{c.L(a) + .1});")
+    js.append(f"tl.fromTo('#{rid}',{{opacity:0}},{{opacity:1,duration:.35,ease:'power1.out'}},{c.L(a)});")
+    hold = max(0.0, (b - a) - 2.2)   # a very slow settle, then perfectly still for the last 2 s (the screenshot)
+    js.append(f"tl.fromTo('#{rid}-c',{{scale:1.015}},{{scale:1,duration:{r2(hold)},ease:'power1.out'}},{c.L(a)});")
+    return rid

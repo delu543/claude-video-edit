@@ -221,3 +221,7 @@
 ## v2.7 stage scenes (2026-11-07)
 
 Use a `stage` when one idea deserves a composed picture instead of a strip inside a list card. Choose the form from the sentence's relation (requirements §13): few→many = figures added one by one; small→large = rings spreading + camera pulling back; weak→strong = size, weight and contrast; chaos→order = elements gathering into a structure; a gap between two = size / distance / result side by side, then the change that closes it. Real objects (archive photos, artworks, places) are cut out or framed and lit only when they pass the three questions; people, generic objects and relations are drawn in the light chalk line (chalk.figure, rings, arrows, brackets) -- never heavy icon silhouettes. One scene, one main motion; the camera moves on the words, not on a timer.
+
+## v2.8 retention and saves (2026-11-07)
+
+Golden 3 s: one focal headline at frame 0 that also names the topic, camera already settling, voice and music from the start. Mid-film: a roadmap when the speaker announces "N things", method kickers when the speaker gives a how-to, the same names everywhere. Ending: a structured takeaway the viewer would screenshot -- recap (name = action + action), or a comparison, a step list, a single line -- chosen by the content, in the channel's light line and serif voice, assembled on the last sentences and held still at the end (END_TAIL). The point is the viewer's takeaway, not the format: skip what the content does not support.

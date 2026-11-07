@@ -408,3 +408,51 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .z-GFX { top:300px !important; height:940px !important; }
 /* a short number is the picture: give it presence */
 .nb .nb-v { font-size:220px !important; }
+
+/* ==== v2.8 (2026-11-07): save-worthy structure -- method kicker, opening roadmap, end recap card ==== */
+/* a method / takeaway marker above a headline: quiet, spaced, gold dot -- the same names the recap uses */
+.hd-kick { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:16px; white-space:nowrap;
+  font:500 28px 'Noto Sans SC'; letter-spacing:.2em; color:rgba(245,236,214,.86); text-shadow:0 2px 14px rgba(0,0,0,.7); }
+.hd-kick i { display:block; width:9px; height:9px; border-radius:50%; background:#F0B44C; box-shadow:0 0 12px rgba(240,180,76,.6); }
+.card.hook.hd.hd-rule .hd-kick { justify-content:flex-start; }
+/* opening roadmap under a number: what the viewer will take away */
+.nb-rm { display:flex; justify-content:center; align-items:center; gap:22px; margin-top:34px; white-space:nowrap; }
+.nb-rm span { font:700 48px 'Noto Serif SC'; color:#F4F2EC; letter-spacing:.04em; }
+.nb-rm span b { font:500 38px 'Noto Sans SC'; color:#F0B44C; margin-right:10px; }
+.nb-rm .sep { display:block; width:1px; height:30px; background:rgba(255,255,255,.22); }
+/* end recap card: a light, structured page in the channel's voice -- not a slide */
+.rc { position:absolute; left:150px; width:780px; display:flex; flex-direction:column; align-items:center; text-align:center; transform-origin:50% 40%; }
+.rc-artl { position:absolute; inset:0; pointer-events:none; }
+.rc-k { display:flex; align-items:center; gap:18px; font:500 28px 'Noto Sans SC'; letter-spacing:.26em; color:rgba(245,245,247,.72); white-space:nowrap; }
+.rc-k i { display:block; width:72px; height:1px; background:linear-gradient(90deg,rgba(240,180,76,0),rgba(240,180,76,.9)); }
+.rc-k i:last-child { transform:scaleX(-1); }
+.rc-art { width:100%; }
+.rc-it { width:100%; padding:26px 0 24px; }
+.rc-h { display:flex; align-items:baseline; justify-content:center; gap:18px; }
+.rc-i { font:300 44px 'Noto Serif SC'; color:#F0B44C; font-style:italic; }
+.rc-n { font:800 60px 'Noto Serif SC'; color:#FBFAF6; letter-spacing:.06em; text-shadow:0 6px 26px rgba(0,0,0,.5); white-space:nowrap; }
+.rc-n .c { display:inline-block; }
+.rc-p { margin-top:14px; display:flex; justify-content:center; align-items:baseline; gap:.5em; white-space:nowrap; font-family:'Noto Sans SC'; font-weight:500; color:rgba(245,245,247,.88); }
+.rc-eq, .rc-plus { font-style:normal; font-weight:400; color:#F0B44C; }
+.rc-pt em.l { font-style:normal; color:#F7BF5A; }
+.rc-div { display:block; width:520px; height:1px; background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0)); }
+.rc-ls { margin-top:40px; }
+.rc-l { font:700 46px 'Noto Serif SC'; color:#F7F6F2; line-height:1.45; text-shadow:0 4px 22px rgba(0,0,0,.55); }
+.rc-l .c { display:inline-block; } .rc-l .c.l { color:#F7BF5A; }
+.rc-q { display:flex; align-items:center; gap:16px; margin-top:38px; font:500 32px 'Noto Sans SC'; letter-spacing:.08em; color:rgba(245,245,247,.74); white-space:nowrap; }
+.rc-q i { display:block; width:44px; height:1.5px; background:rgba(240,180,76,.85); }
+
+.nb-pr { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:30px; white-space:nowrap;
+  font:500 32px 'Noto Sans SC'; letter-spacing:.14em; color:rgba(245,236,214,.82); }
+.nb-pr i { display:block; width:40px; height:1.5px; background:rgba(240,180,76,.85); }
+/* recap v2: larger, one action per line, fills its area */
+.rc-k { font-size:30px !important; }
+.rc-it { padding:22px 0 20px !important; }
+.rc-i { font-size:52px !important; }
+.rc-n { font-size:74px !important; }
+.rc-p { flex-direction:column; align-items:center; gap:6px; margin-top:12px; }
+.rc-pl { display:flex; align-items:baseline; gap:.45em; white-space:nowrap; }
+.rc-op { font-style:normal; font-weight:400; color:#F0B44C; width:.8em; text-align:center; }
+.rc-l { font-size:52px !important; }
+.rc-ls { margin-top:34px !important; }
+.rc-q { font-size:36px !important; margin-top:32px !important; }
