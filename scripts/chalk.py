@@ -66,6 +66,48 @@ class Sketch:
             limb([(x-8*s, y-62*s), (x-12*s, y-30*s), (x-16*s, y)]); limb([(x+8*s, y-62*s), (x+12*s, y-30*s), (x+16*s, y)])
             limb([A, (x-28*s, y-92*s), (x-26*s, y-66*s)]); limb([B, (x+28*s, y-92*s), (x+26*s, y-66*s)])
 
+    def figure(self, g, x, y, s=1.0, kind="adult", arm="hang", d=1, col=WHITE, fill=False, w=3.0):
+        """v2.7 refined figure in the channel's light chalk line, feet at (x, y), facing d (1 right, -1 left):
+        a head, a tapered torso, two separate legs, two arms -- drawn with a little hand wobble, never a box.
+        kind: adult (~178*s) | child (~118*s, larger head, shorter limbs) | strong (~196*s, broad V-taper, wide stance).
+        arm (front arm): hang | hold (forearm out at chest height) | flex. Returns the front hand (x, y).
+        Strength reads from size, shoulders and stance; fills stay light (the user: heavy shapes look dated)."""
+        e = dict(stroke=col, strokeWidth=w, roughness=.7, bowing=.5)
+        K = {"adult":  dict(hy=158, hw=13, hh=15, sh=20, sy=138, hp=15, wy=84, lg=13, ft=14, hold=(46, 104), arm=27),
+             "child":  dict(hy=101, hw=13, hh=14, sh=14, sy=84, hp=11, wy=50, lg=8, ft=10, hold=(34, 66), arm=20),
+             "strong": dict(hy=174, hw=14, hh=16, sh=40, sy=150, hp=17, wy=92, lg=16, ft=30, hold=(70, 122), arm=30)}[kind]
+        P = lambda px, py: f"{x + px * s:.1f} {y - py * s:.1f}"
+        self.ellipse(g, x, y - K["hy"] * s, 2 * K["hw"] * s, 2 * K["hh"] * s, **dict(e, **(Sketch.fill(col, 6, .8) if fill else {})))
+        sh, sy, hp, wy, lg, ft = K["sh"], K["sy"], K["hp"], K["wy"], K["lg"], K["ft"]
+        chest = 10 if kind == "strong" else 4
+        torso = (f"M {P(-sh, sy)} Q {P(-sh - chest * .4, sy - 26)} {P(-hp, wy)} L {P(hp, wy)} Q {P(sh + chest * .4, sy - 26)} {P(sh, sy)} "
+                 f"Q {P(0, sy + 6)} {P(-sh, sy)} Z")
+        tf = Sketch.fill(col, 7, .8) if (fill or kind == "strong") else {}
+        self.path(g, torso, **dict(e, **tf))
+        # legs: each a slim open contour, a little apart (strong: wide stance)
+        for sg in (-1, 1):
+            self.path(g, f"M {P(sg * (hp - 1), wy)} L {P(sg * ft, 0)} M {P(sg * 3, wy - 6)} L {P(sg * (ft - lg + 2), 0)}", **e)
+            self.line(g, x + sg * (ft - lg + 1) * s, y, x + sg * (ft + 2) * s, y, **e)
+        # back arm hangs; front arm takes the pose
+        for sg, pose in ((-d, "hang"), (d, arm)):
+            ax = sg * (sh + 1)
+            if pose == "hold":
+                hx, hy_ = sg * K["hold"][0], K["hold"][1]
+                self.path(g, f"M {P(ax, sy - 4)} Q {P(ax + sg * 6, (sy + hy_) / 2 - 8)} {P(hx, hy_)}", **e)
+            elif pose == "flex":
+                hx, hy_ = sg * (sh + 14), sy + 36
+                self.path(g, f"M {P(ax, sy - 2)} C {P(ax + sg * 26, sy - 4)} {P(ax + sg * 30, sy + 20)} {P(hx, hy_)}", **e)
+            else:
+                hx, hy_ = sg * (sh + 5), wy - 4
+                self.path(g, f"M {P(ax, sy - 4)} Q {P(ax + sg * 7, (sy + wy) / 2)} {P(hx, hy_)}", **e)
+        return x + hx * s, y - hy_ * s
+
+    def pistol(self, g, hx, hy, s=1.0, d=1, col=GOLD):
+        """a small line-drawn pistol held at the hand (hx, hy), barrel pointing d -- part of the figure, never pasted on"""
+        P = lambda px, py: f"{hx + d * px * s:.1f} {hy + py * s:.1f}"
+        self.path(g, f"M {P(-4,-9)} L {P(30,-9)} L {P(30,-1)} L {P(8,-1)} L {P(5,14)} L {P(-5,14)} L {P(-3,-1)} Z",
+                  stroke=col, strokeWidth=2.8, roughness=.6, bowing=.4, **Sketch.fill(col, 3.2, 1.1))
+
     def svg(self, cls="eb-art-svg"):
         shapes = [dict(kind=k, args=a, opts=o) for _, k, a, o in self.items if k]
         res = iter(json.loads(subprocess.run(["node", os.path.join(HERE, "chalk.cjs")], input=json.dumps(shapes),

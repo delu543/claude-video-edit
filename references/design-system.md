@@ -203,3 +203,16 @@
 - 照片窗口外的铺底近黑、看不出内容；不用明亮的模糊铺底。
 - 金属字（铂银渐变）只给标题卡和大数字；正文永远是纯色。
 - 强调色在一屏里只出现在 1～2 处；整屏都是 lime 就没有强调了。
+
+
+## v2.7 (2026-11-07): two voices, a living ground, scenes in depth
+
+- **Type**: statements (hooks, questions, conclusions, finale) in Noto Serif SC 800–900; captions, labels and body in Noto Sans SC 500–600. A headline block over the presenter ends ≥ 100 px above the caption line.
+- **Headline layouts**: punch (gold bar draws in above), setup (spaced sans set-up line, serif punch line), pair (two serif lines, gold hairline between), rule (left-aligned on a gold vertical rule that draws down; last line one size up). Key words get a pen underline when spoken.
+- **Ground** (root, editorial): two warm light pools drifting (9 s / 11 s cycles), dust at three depths rising slowly (≤ 22 % opacity), a vignette. Never a flat black slab behind graphics.
+- **Depth hand-off**: back-to-back cards in the same layout -- the old one shrinks to 84 %, blurs 14 px and sinks while the next comes into focus from 107 %.
+- **Camera beats**: a card hold longer than 3.6 s without a new element gets a slow 3.5 % push with a small drift on the zone, near the middle of the hold.
+- **Stage material**: cutouts with floor shadow and warm rim light; prints with a 12 px paper border; gilt frames with a picture light; glass bubbles with rim and gloss; silhouettes with a vertical light-to-mid gradient, rim glow and floor shadow; gold only for the subject or the key object.
+- **Caption air (all cards, v2.7)**: every content zone ends ≥ 70 px above its caption line (AVATAR zone 700–1300, PIP_TL/TR 620–1240, PIP_BL/BR 300–1080, GFX 300–1240); headlines and stage text keep 100 px.
+- **List lines never break**: each list row is sized to fit its line (54 px, 62 px on sparse cards, floor 44 px; past that the build asks for fewer words).
+- **People**: chalk.figure in the light line (adult / child / strong; arms hang / hold / flex); props are drawn into the hand; crowds are laid out in even, staggered rows (nothing overlapping), arriving in waves (`drop`).

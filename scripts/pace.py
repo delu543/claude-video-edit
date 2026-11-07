@@ -8,7 +8,7 @@ cuts in footage) on the cut timeline, then reports
       graphics / avatar / GFX       2.5 s   -- explainer stretches change every 0.7-2 s
   - presenter cadence: longest stretch without a FULL shot (target <= 15 s in explainer recipe).
 Benchmark: explainer openings 30-40 big changes/min (50-90 incl. element entries)."""
-import os, sys
+import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.getcwd())
 from tmap import m, K
@@ -31,6 +31,10 @@ def walk(x):
             if k in ("t0", "t", "t_in", "t_num", "t_build", "t_one", "t_five", "t_ok", "t_head", "t_foot", "grow_t", "thin_t",
                      "book_t", "skill_t", "traffic_t", "up_t", "down_t", "ok_t", "mid_t", "right_t", "strike") and isinstance(v, (int, float)):
                 ev.append(m(v))
+            elif k in ("shine", "fill_t", "grow") and isinstance(v, (int, float)):   # v2.7 stage events
+                ev.append(m(v))
+            elif k in ("cam", "detail", "moves", "out") and isinstance(v, (list, tuple)):   # camera moves and actions in a stage
+                ev.extend(m(it[0]) for it in v if isinstance(it, (list, tuple)) and it and isinstance(it[0], (int, float)))
             elif k == "hl":
                 ev.extend(m(t) + 0.75 for t in v)
             elif k == "art" and isinstance(v, dict):   # v2.4: an illustration's drawing steps are visual events too
@@ -48,6 +52,8 @@ def walk(x):
             ev.append(m(x[0]))          # (t, text) style items
         for y in x: walk(y)
 walk(spec.CARDS)
+_bp = os.path.join("hf", "beats.json")   # v2.7: camera beats build.py added inside long holds
+if os.path.exists(_bp): ev += json.load(open(_bp))
 ev = sorted(set(round(t, 2) for t in ev if 0 <= t <= DUR))
 print(f"duration {DUR/60:.1f} min, visual events {len(ev)}, {len(ev)/(DUR/60):.1f}/min (benchmark element-level 50-90/min)")
 # real moving footage (kind="clip") is never a dead stretch: the picture moves on its own (v2.0)
@@ -165,10 +171,11 @@ REAL = {"clip", "media", "montage", "news"}   # real material: the benchmark is 
 designed = Counter({k: v for k, v in cnt.items() if k not in REAL})
 top, n = designed.most_common(1)[0] if designed else ("-", 0)
 print(f"  card kinds used: {len(cnt)}  ({', '.join(f'{k}×{v}' for k, v in cnt.most_common())})")
-real_share = sum(cnt.get(k, 0) for k in REAL) / max(1, len(kinds))
-print(f"  real material (clip / media / montage / news): {real_share:.0%} of cards (benchmark: most of the off-camera time)")
+real_stage = sum(1 for c in spec.CARDS if c["kind"] == "stage" and any("cut" in l or "photo" in l for l in c.get("layers", [])))
+real_share = (sum(cnt.get(k, 0) for k in REAL) + real_stage) / max(1, len(kinds))   # v2.7: stages built on real photos count
+print(f"  real material (clip / media / montage / news / stages on real photos): {real_share:.0%} of cards (benchmark: most of the off-camera time)")
 if kinds and real_share < 0.3:
-    print("  !! under 30% real material — find footage (mixkit.py) or photos (commons.py) for the facts and examples")
+    print("  note: under 30% real material (advisory only) — add real material only where it passes the three questions (必要 / 优质 / 匹配)")
 if kinds and n / len(kinds) > 0.35:
     print(f"  !! '{top}' is {n/len(kinds):.0%} of all cards (limit 35%) — swap some for another treatment from toolkit.md")
 if kinds and cnt.get("board", 0) / len(kinds) > 0.25:

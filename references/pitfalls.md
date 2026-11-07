@@ -86,3 +86,15 @@
 - **对标采样**：YouTube 同时开多个播放页会加载不出播放器，逐条播放；需要验证码的网站不绕过。
 - **关键词点亮和遮挡检查**：金色那一层叠在白字上，`hyperframes check` 会报 `text_occluded`；build 已在金色扫完后把白字隐藏。自己写类似的叠字效果时也要这样做。
 - **素材不够长**：别重复同一段或大幅慢放，接一段不同的相近镜头（例如两段不同的棋盘镜头）。
+
+
+## v2.7 (2026-11-07)
+- Opacity or filter on a `transform-style: preserve-3d` element flattens the 3D scene mid-fade (sizes jump). Fade the stage's outer clip, never the 3D world.
+- Text inside the 3D world is scaled and dragged by camera moves (a headline slid into the rings). Stage text lives in screen space.
+- Depth of field must never blur readable text.
+- A move's `ease` written into the tween unquoted broke the whole chapter timeline (nothing rendered): moves skip `dur`/`ease` keys.
+- A chalk layer's svg was absolutely positioned inside a zero-size box and landed off-screen: chalk svgs are in-flow 1080×1920.
+- `npx hyperframes check` run without `source env.sh` reports every audio file unreadable (ffprobe not on PATH) -- not a project error.
+- Tweening `letterSpacing` snaps to whole pixels (lint error); reveal with transform (scaleX / y) instead.
+- A portrait in a round bubble with a guessed `pos` cut the head off; check the subject is whole and centred in the still, every time.
+- Crude stick figures (box bodies) read as amateur, but heavy filled icon silhouettes were worse: dated and stuck-on next to the round portrait. People are drawn with chalk.figure (light line, proper proportions); props belong to the hand; check every scene's stills against the line art bar before moving on.

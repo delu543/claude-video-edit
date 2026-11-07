@@ -11,6 +11,13 @@ for x in swipe-digital shutter; do [[ -f hf/assets/sfx/$x.mp3 ]] || cp "$SKILL/a
 "$FT_PY" -I "$SKILL/scripts/fonts.py" hf >/dev/null # bundle only the glyphs used
 "$FT_PY" -I "$SKILL/scripts/build.py"            # pass 2: with @font-face
 cd hf && npx hyperframes media-treatment --selector "#talk" --grading '{"preset":"skin-soft","intensity":0.58,"adjust":{"contrast":0.05,"highlights":-0.14,"shadows":0.07,"temperature":0.01,"vibrance":0.03},"details":{"vignette":0.03}}' --apply --json > /dev/null
+# v2.7: stock footage gets one house look so it sits with the presenter (no bright, punchy stock colour): a little less
+# saturation, lifted blacks pulled down, warm highlights, soft vignette
+if grep -q 'class="clip bv' compositions/*.html 2>/dev/null; then
+  for f in compositions/*.html; do
+    grep -q '<video id="[^"]*" class="clip bv' "$f" && npx hyperframes media-treatment --file "$f" --selector "video.bv" --grading '{"preset":"neutral","intensity":0.6,"adjust":{"contrast":0.06,"saturation":-0.12,"shadows":-0.04,"highlights":-0.08,"temperature":0.04},"details":{"vignette":0.12}}' --apply --json > /dev/null 2>&1 || echo "!! stock grade not applied in $f"
+  done
+fi
 # music bed: louder than before, and carved out of the voice's bands wherever the presenter speaks (v2.0,
 # a quiet fixed bed reads as "no music"). Re-applied on every build because build.py rewrites index.html.
 if grep -q 'id="bgm"' index.html; then

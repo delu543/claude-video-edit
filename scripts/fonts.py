@@ -21,7 +21,7 @@ total = 0
 # sans for captions and labels; serif (Noto Serif SC, OFL) only when a project uses font-family:'Noto Serif SC'
 FAMILIES = [("Noto Sans SC", "noto-sans-sc", "nsc", (500, 600, 700, 800, 900))]
 if "Noto Serif SC" in text_css:
-    FAMILIES.append(("Noto Serif SC", "noto-serif-sc", "nss", (600, 900)))
+    FAMILIES.append(("Noto Serif SC", "noto-serif-sc", "nss", (500, 600, 700, 800, 900)))
 for fam, folder, tag, weights in FAMILIES:
     src = os.path.expanduser(f"~/.cache/hyperframes/fonts/{folder}")
     for w in weights:

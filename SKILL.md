@@ -22,7 +22,8 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 7. **声音以音乐为主**：配乐要听得到（比人声低约 8～10 dB，说话时自动让位，停顿和无人画面时回来），音效每分钟只有几个明显的，落在切点上。
 8. **字幕干净**：白色单行、柔和阴影，忠于原话。
 9. **画质底线**：没有明亮的放大模糊铺底；竖屏和横屏同一标准。
-10. **自己当监工**：渲染前按评分表自检，必过项全过、≥ 85 分才渲染。
+10. **验收顺序（v2.7）**：清晰度（阅读时间、主次、动态语义准确）→ 丰富度（形式按内容选，不堆动效）→ 统一性（克制、自然、高级）；每个素材回答"必要 / 优质 / 匹配"。
+11. **自己当监工**：渲染前按评分表自检，必过项全过、≥ 85 分才渲染。
 
 ## 文档地图
 
@@ -39,6 +40,8 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 | [spec-format.md](references/spec-format.md) | spec.py 的字段 | 写 spec 时 |
 | [qa-rubric.md](references/qa-rubric.md) | 必过项、100 分评分表、截帧清单、交付说明模板 | 渲染前、交付时 |
 | [pitfalls.md](references/pitfalls.md) | 截帧自检清单、已知坑 | 生成和截帧时 |
+| `scripts/stage.py` | v2.7 舞台场景：抠图、画框、气泡、圆环、细线粉笔人物与批注、景深与镜头 | 写 stage 卡时 |
+| `scripts/trim_suggest.py` | 列出重复、口头禅、重说的句子供用户决定删不删（不改任何东西） | 第 2 步通读转录时 |
 | [recipes/explainer.md](references/recipes/explainer.md) / [recipes/vlog.md](references/recipes/vlog.md) | 两种打法 | 第 0 步之后 |
 
 **分工**：

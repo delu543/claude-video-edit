@@ -109,3 +109,27 @@ BGM = dict(src="assets/bgm/track.mp3", volume=0.12, start=0)   # 配乐，必须
 | 事件密度 | 每分钟 30 次以上（她的画面变化率实测是每分钟 50～90 次，但那包含素材自身的运动） | — |
 
 pace.py 只统计离散事件，不统计推镜和素材本身的运动，所以数字会比实测帧差偏低，看趋势即可。
+
+
+## v2.7 additions (2026-11-07)
+
+**`why=("必要: …", "优质: …", "匹配: …")`** on every material card (stage, media, clip, montage, cascade, scene, quote, behind, news) and every board with `art`. The build lists cards without it.
+
+**`kind="hook"`** takes an optional `layout=` (`punch` one line with a drawn gold bar; `setup` quiet sans set-up line + big serif punch line; `pair` two serif lines with a hairline; `rule` three lines left-aligned on a gold rule). By default the layout follows the rows: 1 → punch, 2 with the key word only in the second → setup, 2 otherwise → pair, 3 → rule. Keep headline lines short (2–8 glyphs): the reading-time pass holds each line for 0.9 s + 1 s per 6 glyphs (8.5 per second while it is being said).
+
+**`kind="stage"`**: a 2.5D scene (scripts/stage.py has the full field list):
+```python
+dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<media>" | "none",
+     layers=[dict(id=..., <one of> cut= | photo= | bubble= | coin= | flag= | icon= | ring= | text= | num= | chalk=[ops], x=, y=, z=, w=, t=, ...)],
+     cam=[(t, "<layer id>" | dict(x=, y=, z=, zoom=), zoom)], moves=[(t, "<id>", dict(x=, y=, s=, rot=, o=, scaleY=, transformOrigin="'50% 100%'", dur=, ease=))], out=[(t, "<id>")])
+```
+- `cut="<media>"`: Vision subject lift (lift.swift) of hf/assets/media/<media>.jpg, cached in hf/assets/cutouts; `sticker=True` adds a die-cut edge, `mono=True` for archive.
+- `photo=` frames: `print`, `gilt` (artwork: carved frame, picture light, `plaque=(cn, en)`), `polaroid` (`caption=`), `card3d` (turns slowly), `torn`, `plain`; `detail=[(t, x%, y%, zoom)]` pushes into the picture; `shine=t` sweeps light once.
+- `icon="game-icons:<name>" | "material-symbols:<name>"` (icons.py fetches the sets once; credits go to hf/assets/icons/CREDITS.json), `tone="light"|"gold"|"dim"`, `flip=True`.
+- `ring=<radius>`: a clean circle drawn on; `stall=0.5, start=180` draws only the upper half and fades (something that does not reach); `grow=t` spreads it out from its centre.
+- `chalk=[ops]`: hand-drawn notes over the scene (ring, circle, arrow, dbl, line, under, cross, path, text, person, gun, warrior); each op may end with `{"t": …, "col": …, "stall": …}`.
+- Text layers stay in screen space (the camera never scales them), never blur with depth of field, are kept 100 px above the caption, and must not overlap other layers (the build reports `overlaps`).
+
+**Trimming an improvised talk**: `python3 -I scripts/trim_suggest.py` lists repeated, filler-only and restarted sentences (source seconds). It changes nothing; cuts the user approves go into `DROPS`.
+
+**Chalk figures in a stage**: `("figure", x, y, s, {"t":…, "kind": "adult"|"child"|"strong", "dir": 1|-1, "col": …, "fill": bool, "gun_t": t, "gun_s": k, "drop": True, "fall": px})` -- feet at (x, y); `gun_t` raises the front arm and draws a pistol in the hand; `drop` makes it fall in and land (use for "few → many" waves). Moves can target a part: `"kid:0-gun"`.

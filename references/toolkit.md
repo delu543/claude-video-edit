@@ -216,3 +216,8 @@
 - 版式切换的种类
 
 有警告就换手法，再生成一次。人工再看一遍 `plan.md`：相邻两段如果"作用"不同但手法相同，也要换。
+
+
+## v2.7 stage scenes (2026-11-07)
+
+Use a `stage` when one idea deserves a composed picture instead of a strip inside a list card. Choose the form from the sentence's relation (requirements §13): few→many = figures added one by one; small→large = rings spreading + camera pulling back; weak→strong = size, weight and contrast; chaos→order = elements gathering into a structure; a gap between two = size / distance / result side by side, then the change that closes it. Real objects (archive photos, artworks, places) are cut out or framed and lit only when they pass the three questions; people, generic objects and relations are drawn in the light chalk line (chalk.figure, rings, arrows, brackets) -- never heavy icon silhouettes. One scene, one main motion; the camera moves on the words, not on a timer.
