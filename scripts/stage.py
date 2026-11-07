@@ -60,7 +60,7 @@ def build(c, cd, A):
     m, r2, esc = A.m, A.r2, A.esc
     a, b = m(cd["t0"]), m(cd["t1"])
     md = A.mode_at(a + 0.01)
-    top, bot = cd.get("region", REG.get(md, REG["GFX"]))
+    top, bot = cd.get("region", (getattr(A, "ZONES", {}) or {}).get(md) or REG.get(md, REG["GFX"]))   # v2.7.1: the layout's own zone
     cy = (top + bot) / 2
     sid = c.uid("stg")
     L = lambda t: r2(c.L(m(t)))

@@ -1,7 +1,7 @@
 # 示例 spec：一条虚构的 3 分钟口播《为什么存钱比赚钱难》，演示每种组件的写法。
 # 时间都是"原片秒数"（src/segs.tsv 第 2 列）。内容和时间是编的，只看写法；新片从 spec_template.py 开始。
 
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial", tag=("存钱", "为什么比赚钱难"))
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial")
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)   # volume 按曲子响度算（audio.md）
 
 MODES = [

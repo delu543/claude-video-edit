@@ -130,7 +130,6 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 - **字体**：Noto Sans SC 300～900，大字 92 px、正文 54 px、编号 40 px 细体金色、标签 24 px 宽字距。重点字用金属渐变。
 - **材质**：卡片是"有光的玻璃板"：左上高光、顶边亮线、底部内阴影、两层投影、背景模糊。结论板是实心金板；删除线是毛笔笔触；图表带面积渐变和终点光点。
 - **动效**：卡片后仰浮起入场，停留时缓慢推近并轻转；结论板砸下回弹，卡片随之轻震并扩散一圈光；大字逐字翻起再扫过一道光；人像窗口形变 0.62 秒；进出无人画面硬切。
-- **主题标签**：左上「主题 · 副题 · 剩余时间」，只和右上头像同框。
 
 统一的是外观，不是每个画面都上效果：很多时候，干净的真人口播就是最好的画面。
 
@@ -176,7 +175,7 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 所有时间都写**原片秒数**（`src/segs.tsv` 第 2 列），生成器自动换算到剪后的时间轴。最小示例：
 
 ```python
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", package="editorial", tag=("存钱", "为什么比赚钱难"))
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", package="editorial")
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)
 
 MODES = [(0.0, "FULL"), (5.0, "PIP_TR"), (14.0, "FULL"), (16.5, "GFX"), (20.0, "FULL"), (31.0, "AVATAR")]
@@ -222,7 +221,7 @@ CARDS = [
 - 人声轨和时间轴长度一致（`pace.py` 的 `ending` 行没有 `!!`）。
 - 讲解段至少 30% 是真实素材，其中一半以上是动态视频；同一段素材只用一次。
 - 配乐比人声低 8～10 LU，并做了人声让位。
-- 卡片不贴边、不空着出现；主题标签不压头像；图表的高低和数字方向一致。
+- 卡片不贴边、不空着出现；图表的高低和数字方向一致。
 - 渲染后响度 −16～−14 LUFS，峰值 ≤ −1 dB。只说"已测量""已抽帧检查"，不说"已试听"。
 
 ## 常见问题

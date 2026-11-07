@@ -113,7 +113,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 ## 默认值（用户没说就按这个）
 
-- `STYLE = dict(package="editorial", tag=("主题两字", "副题"))`：频道外观 + 主题标签。旧片要原样重出用 `package="hud"`。
+- `STYLE = dict(package="editorial")`：频道外观（v2.7.1 起没有左上主题标签和倒计时）。旧片要原样重出用 `package="hud"`。
 - 真实动态素材默认放在 PIP_TR（头像右上、素材窗口居中、字幕在下，和对标竖屏一致），偶尔用 PIP_TL；PIP_BL 留给新闻截图和信息卡。
 - 配乐 `BGM.volume` 按曲子响度算：让配乐比人声低约 8～10 LU（−18 LUFS 的曲子约 0.4），`carve=0.8` 由 make.sh 自动做人声让位。
 
@@ -128,7 +128,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 ## 样式定制
 
-频道外观在 `scripts/editorial.css`，分两半：`/* ==== CARDS:` 以上只进根页面（底色、头像圈、主题标签），以下只进章节子合成（卡片、素材窗口）。**页面级规则（html/body/#bg）绝不能进子合成**：子合成的不透明背景会盖住人像，整片只剩黑底。
+频道外观在 `scripts/editorial.css`，分两半：`/* ==== CARDS:` 以上只进根页面（底色、头像圈），以下只进章节子合成（卡片、素材窗口）。**页面级规则（html/body/#bg）绝不能进子合成**：子合成的不透明背景会盖住人像，整片只剩黑底。
 某一条片子的微调写在 `$P/styles/look.css`（默认留空）；要改所有片子的默认风格，直接改 skill 里的文件，并更新 design-system.md。
 文字卡讲到能画出来的概念（信息差、越来越多、变熟、钱散掉）时，给 `board` 卡加 `art=dict(kind=…)`，用 `scripts/motifs.py` 里的小插画；可复用的新插画加进 `motifs.py`。插画画法按题材选（`STYLE["art"]`：讲观点默认 `chalk` 粉笔线描；严肃新闻、产品演示、数据段用精确图表或实物，不用卡通），见 toolkit.md。
 

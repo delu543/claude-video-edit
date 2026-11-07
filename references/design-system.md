@@ -216,3 +216,10 @@
 - **Caption air (all cards, v2.7)**: every content zone ends ≥ 70 px above its caption line (AVATAR zone 700–1300, PIP_TL/TR 620–1240, PIP_BL/BR 300–1080, GFX 300–1240); headlines and stage text keep 100 px.
 - **List lines never break**: each list row is sized to fit its line (54 px, 62 px on sparse cards, floor 44 px; past that the build asks for fewer words).
 - **People**: chalk.figure in the light line (adult / child / strong; arms hang / hold / flex); props are drawn into the hand; crowds are laid out in even, staggered rows (nothing overlapping), arriving in waves (`drop`).
+
+
+## v2.7.1 (2026-11-07): portrait geometry, no topic tag
+
+- No top-left topic tag / countdown anywhere (removed at the user's request).
+- Portrait circles: AVATAR (540, 472, r172), PIP_TL/TR (272 / 808, 432, r112), PIP_BL/BR (272 / 808, 1340, r100).
+- Every content zone and caption line is derived from the portrait in build.py (`RING` 12, `CLEAR` 70, `CAP_H` 72): AVATAR 726–1300 (caption 1370), PIP_TL/TR 626–1260 (caption 1330), PIP_BL/BR 300–1012 (caption 1082, portrait from 1228), GFX 300–1260. Stages, footage bands and the news screenshot use the same zones, so changing a circle moves everything with it.

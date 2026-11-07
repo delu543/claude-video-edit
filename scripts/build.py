@@ -69,6 +69,23 @@ if EDITORIAL:   # v2.5: every circle inside the safe area (was 190/890 wide and 
 CAP_TOP = {"FULL": 1240, "AVATAR": 1258, "PIP_TL": 1258, "PIP_TR": 1258, "PIP_BL": 1182, "PIP_BR": 1182, "GFX": 1258}
 if EDITORIAL:
     CAP_TOP.update(AVATAR=1370, PIP_TL=1330, PIP_TR=1330, GFX=1330, PIP_BL=1158, PIP_BR=1158)
+
+# ---------------------------------------------------------------- v2.7.1 layout geometry from the portrait
+# The user, 2026-11-07: "调整一下头像圆形蒙版的位置：有时候它和文字离得有点近，不管放在上下左右哪一个角，布局都应该显得自然一些".
+# Hand-placed numbers left 24-34 px between the portrait and the content below it, and in the bottom corners the
+# caption line ran into the portrait. Now every content zone and caption line is derived from where the portrait
+# sits: CLEAR px of air from its visual edge (radius + ring), the same in every corner.
+RING, CLEAR, CAP_H = 12, 70, 72      # ring + halo beyond the radius; air to content / caption; caption line box
+ZONES = {}
+if EDITORIAL:
+    CIRCLES.update(AVATAR=(540, 472, 172), PIP_TL=(272, 432, 112), PIP_TR=(808, 432, 112),
+                   PIP_BL=(272, 1340, 100), PIP_BR=(808, 1340, 100))
+    _bl_top = CIRCLES["PIP_BL"][1] - CIRCLES["PIP_BL"][2] - RING
+    CAP_TOP.update(PIP_BL=_bl_top - CLEAR - CAP_H, PIP_BR=_bl_top - CLEAR - CAP_H)
+    _below = lambda md: CIRCLES[md][1] + CIRCLES[md][2] + RING + CLEAR
+    ZONES = {md: (_below(md), CAP_TOP[md] - CLEAR) for md in ("AVATAR", "PIP_TL", "PIP_TR")}
+    ZONES.update({md: (SAFE["top"], CAP_TOP[md] - CLEAR) for md in ("PIP_BL", "PIP_BR", "GFX")})
+ZONE_CSS = "".join(f".z-{md} {{ top:{a}px !important; height:{b - a}px !important; }}\n" for md, (a, b) in ZONES.items())
 MODES = [(m(x[0]), LEGACY.get(x[1], x[1])) for x in spec.MODES]
 TRANS = {round(m(x[0]), 3): x[2] for x in spec.MODES if len(x) > 2}   # per-switch transition style, when given
 
@@ -545,7 +562,9 @@ def build_news(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     n = NEWS[cd["id"]]
     W = CARD_W - 40   # the screenshot follows the card: card (CARD_W + 20) minus its 30 px side padding
-    H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(mode_at(a + 0.01), 400)   # screenshot window per layout
+    md_n = mode_at(a + 0.01)
+    H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(md_n, 400)   # screenshot window per layout
+    if md_n in ZONES: H = min(H, ZONES[md_n][1] - ZONES[md_n][0] - 200)   # v2.7.1: the whole card fits its zone
     facts = cd.get("facts") or []
     if facts: H -= 110   # v2.4: the fact line lives inside the card, the window gives it the room
     k = W / n["w"]   # css px of capture -> card px
@@ -940,7 +959,7 @@ def blurred_fill(name, src):
 BAND = {"GFX": (500, 680), "FULL": (0, 1920), "PIP_TL": (600, 600), "PIP_TR": (600, 600),
         "PIP_BL": (290, 820), "PIP_BR": (290, 820), "AVATAR": (622, 560)}
 if EDITORIAL:   # footage windows grow into the frame plan above (avatar 280-560, window 620-1300, caption 1360)
-    BAND.update(GFX=(560, 720), PIP_TL=(620, 680), PIP_TR=(620, 680), AVATAR=(720, 640))
+    BAND.update(GFX=(560, 720), **{md: (ZONES[md][0], ZONES[md][1] - ZONES[md][0]) for md in ("AVATAR", "PIP_TL", "PIP_TR", "PIP_BL", "PIP_BR")})
 
 def fit_title(t, cap=140, width=780):
     """font size so a .tc-t line (letter-spacing .12em) fits inside the frame"""
@@ -1502,7 +1521,7 @@ def editorial(part):
     """editorial.css is two halves: page rules (root only) and card rules (chapter compositions only)"""
     css = style("editorial.css"); k = css.index("/* ==== CARDS:")
     return css[:k] if part == "root" else css[k:]
-CSS_CARDS = FONTS + style("cards.css") + "\n" + (editorial("cards") if EDITORIAL else "") + "\n" + look_css() + "\n" + (getattr(PROJECT_SCENES, "CSS", "") if PROJECT_SCENES else "")
+CSS_CARDS = FONTS + style("cards.css") + "\n" + (editorial("cards") + "\n" + ZONE_CSS if EDITORIAL else "") + "\n" + look_css() + "\n" + (getattr(PROJECT_SCENES, "CSS", "") if PROJECT_SCENES else "")
 SFX_DUR = dict(whoosh=0.575, **{'whoosh-cinematic':5.544}, **{'swipe-digital':0.912, 'click-soft':0.366, 'impact-bass-1':2.116, 'impact-bass-2':2.592, 'glitch-1':2.638, 'glitch-3':3.096, 'key-press':0.432}, pop=0.72, ping=1.32, riser=10.032, shutter=0.34, error=1.62, typing=1.541)
 _pack = os.path.join(HF, "assets", "sfx", "PACK.json")   # v2.4: sfx_pack.mjs swapped some files: use their real lengths
 if os.path.exists(_pack):
@@ -1856,8 +1875,9 @@ def build_root(keys, chapters):
         n9 = max(1, int(DUR / 9))
         js.append(f"tl.fromTo('#pool1',{{x:-60,y:-30}},{{x:80,y:50,duration:9,ease:'sine.inOut',repeat:{n9},yoyo:true}},0);")
         js.append(f"tl.fromTo('#pool2',{{x:50,y:40,scale:1}},{{x:-70,y:-60,scale:1.12,duration:11,ease:'sine.inOut',repeat:{max(1, int(DUR / 11))},yoyo:true}},0);")
-    tag = STYLE.get("tag")   # ("主题", "副题"): top-left topic tag + time left, like the benchmark's vertical videos
-    tag_html = ""
+    # v2.7.1: the top-left topic tag + countdown is gone for good (the user, 2026-11-07: "左上角倒计时……直接删掉，以后剪视频不要了")
+    tag = None; tag_html = ""
+    if STYLE.get("tag"): print("note: STYLE['tag'] is ignored -- the topic tag / countdown was removed in v2.7.1")
     if tag:
         tag_html = (f'<div id="tag"><b>{html.escape(tag[0])}</b>' + (f'<span>{html.escape(tag[1])}</span>' if len(tag) > 1 else "")
                     + '<em id="tagt">0:00</em></div>')
@@ -1915,7 +1935,7 @@ API = types.SimpleNamespace(m=m, r2=r2, sfx=sfx, mode_at=mode_at, video=video, c
                             media_credit=media_credit, blurred_fill=blurred_fill, MEDIA_DIR=MEDIA_DIR, CLIP_DIR=CLIP_DIR, HF=HF,
                             wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME, BRUSH=BRUSH,
                             ART_STYLE=STYLE.get("art", "chalk"), PROJECT_SCENES=PROJECT_SCENES,
-                            mono_full=mono_copy_full, screen_text=screen_text, SAFE=SAFE, CAP_TOP=CAP_TOP)
+                            mono_full=mono_copy_full, screen_text=screen_text, SAFE=SAFE, CAP_TOP=CAP_TOP, ZONES=ZONES)
 
 def main():
     comps = {}

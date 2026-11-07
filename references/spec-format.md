@@ -82,12 +82,12 @@
 v2.0 默认：
 
 ```python
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial", tag=("主题", "副题"))
+STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial")
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)   # volume 按曲子响度算，见 audio.md
 ```
 
 - `package`：`"editorial"`（频道外观，默认）或 `"hud"`（旧的数码外观，只为旧片原样重出）。editorial 下强调色默认金色，`THEME` 一般不写。
-- `tag`：左上主题标签（主题、副题）+ 剩余时间；AVATAR、PIP_TL、GFX 时自动隐藏。
+- `tag`：v2.7.1 起停用（用户 2026-11-07 要求删掉左上主题标签和倒计时），写了也会被忽略。
 
 以下是旧版说明：
 
