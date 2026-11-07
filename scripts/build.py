@@ -343,6 +343,46 @@ def build_board(c, cd):
     inner = f'<div class="lb"><i class="dot"></i>{html.escape(cd.get("label",""))}</div>' + "".join(rows)
     wrap_card(c, cd, a, b, inner)
 
+def glyph_w(text):
+    """rough rendered width of a line in em: CJK and full-width punctuation 1.0, Latin/digits/space ~0.56"""
+    t = re.sub(r"[\[\]{}]", "", text)
+    return sum(1.0 if ord(ch) > 0x2E7F else 0.56 for ch in t)
+
+def _split2(text):
+    """best place to break a line in two: balanced widths, never inside [..] / {..}, each half >= 3 glyphs,
+    preferring a space or punctuation; returns (left, right) or None"""
+    plain = re.sub(r"[\[\]{}]", "", text)
+    if len(plain) < 6: return None
+    best, depth = None, 0
+    for i, ch in enumerate(text):
+        if ch in "[{": depth += 1
+        elif ch in "]}": depth -= 1
+        if depth or i == 0 or i >= len(text) - 1: continue
+        l, r = text[:i + 1].rstrip(), text[i + 1:].lstrip()
+        if min(len(re.sub(r"[\[\]{}]", "", x)) for x in (l, r)) < 3: continue
+        cost = abs(glyph_w(l) - glyph_w(r)) - (0.8 if ch in " ，,、·：:" else 0)
+        if best is None or cost < best[0]: best = (cost, l.rstrip(" ，,、·"), r.lstrip(" ，,、·：:。"))   # no line opens with punctuation
+    return best[1:] if best else None
+
+READ_FLOOR = {"hook": 60, "q2": 64, "fin": 64}   # px on a 1080-wide frame: below this a phone viewer squints
+
+def fit_text(text, width, fs_max, kind):
+    """v2.4 default: one line, shrunk to fit -- but never below the readable floor (the user, 2026-11-06: "不能为了保持
+    单行而将文字缩得难以阅读"). Past the floor the line breaks once, balanced, never leaving a glyph or two alone.
+    Returns (font_size, html). Stops the build only when even two balanced lines don't fit at the floor."""
+    floor = READ_FLOOR[kind]
+    fs = min(fs_max, int(width / max(1.0, glyph_w(text) * 1.02)))
+    if fs >= floor:
+        return fs, f'<span style="white-space:nowrap">{rich_chars(text)}</span>'
+    sp = _split2(text)
+    if sp:
+        l, r = sp
+        fs2 = min(fs_max, int(width / max(1.0, max(glyph_w(l), glyph_w(r)) * 1.02)))
+        if fs2 >= floor:
+            print(f"   two balanced lines at {fs2}px (one line would be {fs}px): {l} / {r}")
+            return fs2, f'<span style="white-space:nowrap">{rich_chars(l)}</span><br><span style="white-space:nowrap">{rich_chars(r)}</span>'
+    raise SystemExit(f"!! '{text}' does not fit one line at >= {floor}px nor two balanced lines -- shorten it in spec.py")
+
 def build_hook(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     rows = []
@@ -353,9 +393,8 @@ def build_hook(c, cd):
             row_in(c, rid, m(r["t"]), "stamp")
         else:
             # one line, never a stranded last glyph: shrink long lines to fit the 900 px card (86 px max)
-            n_ = len(re.sub(r"[\[\]{}]", "", r["text"]))
-            fs = min(86, int(880 / max(1, n_ * 1.02)))
-            rows.append(f'<div id="{rid}" class="hookline" style="font-size:{fs}px;white-space:nowrap">{rich_chars(r["text"])}</div>')
+            fs, body = fit_text(r["text"], 880, 86, "hook")
+            rows.append(f'<div id="{rid}" class="hookline" style="font-size:{fs}px">{body}</div>')
             row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.18, 0.05)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook")
 
@@ -366,6 +405,8 @@ def build_news(c, cd):
     n = NEWS[cd["id"]]
     W = 880
     H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(mode_at(a + 0.01), 400)   # screenshot window per layout
+    facts = cd.get("facts") or []
+    if facts: H -= 110   # v2.4: the fact line lives inside the card, the window gives it the room
     k = W / n["w"]   # css px of capture -> card px
     img_h = n["h"] * k
     cid = c.uid("n")
@@ -389,6 +430,14 @@ def build_news(c, cd):
              f'<div class="nbody" style="height:{H}px"><div id="{cid}-pan" class="npan">'
              f'<img src="assets/news/{cd["id"]}.png" style="width:{W}px;height:{img_h:.0f}px" alt="">{"".join(marks)}</div>'
              f'<i class="nfade"></i></div></div>')
+    if facts:
+        fs_ = []
+        for t, k_, v in facts:
+            fid = c.uid("nf")
+            fs_.append(f'<div id="{fid}" class="nf"><span class="k">{html.escape(k_)}</span><span class="v">{rich(v)}</span></div>')
+            c.js.append(f"tl.fromTo('#{fid}',{{opacity:0,y:14}},{{opacity:1,y:0,duration:.5,ease:'power2.out'}},{c.L(m(t))});")
+            sfx(m(t), "pop", 0.22)
+        inner += f'<div class="nfacts">{"".join(fs_)}</div>'
     kid = wrap_card(c, cd, a, b, inner, w=940)
     c.js.append(f"tl.fromTo('#{kid}-in',{{rotationX:22,transformPerspective:1400}},{{rotationX:0,duration:.9,ease:'expo.out'}},{c.L(a)});")
     c.js.append(f"tl.fromTo('#{cid}-pan',{{y:0}},{{y:0,duration:.01}},{c.L(a)});")
@@ -451,6 +500,7 @@ def build_stat2(c, cd):
 PILL_TOP = {"PIP_BL": 1010, "PIP_BR": 1010, "PIP_TL": 1080, "PIP_TR": 1080, "AVATAR": 1080, "FULL": 1060, "GFX": 1060}
 
 def build_pill(c, cd):
+    _old_overlay("pill")
     a, b = m(cd["t0"]), m(cd["t1"])
     pid = c.uid("p")
     c.html.append(f'<div id="{pid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="5">'
@@ -460,7 +510,12 @@ def build_pill(c, cd):
     c.js.append(f"tl.to('#{pid}-in',{{opacity:0,duration:.25}},{c.L(b)-0.28});")
     sfx(m(cd["t_in"]), "impact-bass-1", 0.2)
 
+def _old_overlay(kind):
+    if EDITORIAL:   # v2.4: floating chips over a screenshot read as "临时随便插进去的"; facts belong in the news card
+        print(f"!! '{kind}' is the old floating-chip overlay: in the editorial package put these numbers in the news card's facts=[(t, label, value)]")
+
 def build_pill2(c, cd):
+    _old_overlay("pill2")
     a, b = m(cd["t0"]), m(cd["t1"])
     pid = c.uid("p")
     items = []
@@ -492,11 +547,11 @@ def build_question2(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     rows = []
     t, s = cd["lead"]
-    rid = c.uid("ql"); rows.append(f'<div id="{rid}" class="lead">{html.escape(s)}</div>'); row_in(c, rid, m(t))
+    rid = c.uid("ql"); rows.append(f'<div class="leadw"><div id="{rid}" class="lead"><i></i><span>{html.escape(s)}</span><i></i></div></div>'); row_in(c, rid, m(t))
     for t, s in cd["q"]:
-        rid = c.uid("qq"); rows.append(f'<div id="{rid}" class="hookline q2">{rich_chars(s)}</div>'); row_in(c, rid, m(t), "chars")
+        rid = c.uid("qq"); fs, body = fit_text(s, 880, 96, "q2"); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
         sfx(m(t), "ping", 0.3)
-    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook")
+    wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook q2c")
 
 def build_chapter(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
@@ -700,8 +755,9 @@ def build_finale(c, cd):
     # one line at a time, centred in the chest zone, big
     for i, (rid, t, s) in enumerate(rows):
         end = rows[i + 1][1] if i + 1 < len(rows) else m(cd["t_end"])
+        fs, body = fit_text(s, 960, 104, "fin")
         c.html.append(f'<div id="{rid}" class="clip slot" data-start="{c.L(t)}" data-duration="{r2(end-t)}" data-track-index="{3+i%2}">'
-                      f'<div id="{rid}-in" class="fin">{rich_chars(s)}</div></div>')
+                      f'<div id="{rid}-in" class="fin" style="font-size:{fs}px">{body}</div></div>')
         c.js.append(f"tl.fromTo('#{rid}-in .c',{{opacity:0,yPercent:70,filter:'blur(10px)'}},{{opacity:1,yPercent:0,filter:'blur(0px)',duration:.5,ease:'expo.out',stagger:.03}},{c.L(t)});")
         c.js.append(f"tl.to('#{rid}-in',{{opacity:0,y:-20,filter:'blur(8px)',duration:.25,ease:'power2.in'}},{c.L(end)-0.27});")
     eid = c.uid("end")
@@ -1099,14 +1155,29 @@ def build_board_ed(c, cd):
             rows.append(f'<div id="{rid}" class="eb-row eb-kv"><span class="k">{html.escape(k)}</span><i class="eb-lead"></i><span class="v">{rich(v)}</span></div>')
             ed_row_in(c, rid, m(r["t"]))
         elif "checks" in r:
-            items = []
+            # v2.4 (2026-11-06, the user: glossy chips beside the hand-drawn ring were "非常突兀"; "为什么不放在同一行"):
+            # all items on ONE centred line, light type, each with a tick drawn by the same pen as the arrows and rings
+            items, total = [], 0.0
             for t, s_ in r["checks"]:
+                total += glyph_w(s_) + 1.3
+            n_ck = len(r["checks"])
+            fs = min(42, int(860 / max(1.0, total + 0.9 * (n_ck - 1))))
+            split = None
+            if fs < 34 and n_ck >= 3:   # v2.4: readable first -- two balanced centred rows rather than squinting type
+                split = (n_ck + 1) // 2
+                widths = [glyph_w(x) + 1.3 for _, x in r["checks"]]
+                w1, w2 = sum(widths[:split]) + 0.9 * (split - 1), sum(widths[split:]) + 0.9 * (n_ck - split - 1)
+                fs = min(42, int(860 / max(w1, w2)))
+            if fs < 30:
+                raise SystemExit(f"!! checks too long even on two rows: {[s_ for _, s_ in r['checks']]} -- shorten them")
+            for k_, (t, s_) in enumerate(r["checks"]):
                 iid = c.uid("ck")
-                items.append(f'<span id="{iid}" class="eb-chip"><b><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></b>{html.escape(s_)}</span>')
-                c.js.append(f"tl.fromTo('#{iid} path',{{strokeDashoffset:20}},{{strokeDashoffset:0,duration:.35,ease:'power2.out'}},{r2(c.L(m(t)) + 0.2)});")
-                c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:22,scale:.8,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.7,ease:'springSoft'}},{c.L(m(t))});")
-                sfx(m(t), "pop", 0.26)
-            rows.append(f'<div class="eb-chips">{"".join(items)}</div>')
+                if split and k_ == split: items.append('<i class="eb-ckbr"></i>')
+                items.append(f'<span id="{iid}" class="eb-ck"><svg class="eb-tk" viewBox="0 0 30 26"><path pathLength="1" d="M3 14 C6 16 9 19 11 22 C14 14 20 7 28 3"/></svg>{html.escape(s_)}</span>')
+                c.js.append(f"tl.fromTo('#{iid}',{{opacity:0,y:14}},{{opacity:1,y:0,duration:.45,ease:'power2.out'}},{c.L(m(t))});")
+                c.js.append(f"tl.fromTo('#{iid} path',{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.35,ease:'power1.inOut'}},{r2(c.L(m(t)) + 0.15)});")
+                sfx(m(t), "pop", 0.22)
+            rows.append(f'<div class="eb-chips{" two" if split else ""}" style="font-size:{fs}px">{"".join(items)}</div>')
         elif "stamp" in r:   # the card's conclusion (v2.3): light type on the ground, an arrow drawn in, the key word circled by hand
             warn = "{" in r["stamp"]
             raw = re.sub(r"\s*\[\s*", "[", re.sub(r"\s*\]\s*", "]", r["stamp"].replace("{", "[").replace("}", "]")))   # the ring's margin is the space
@@ -1148,8 +1219,13 @@ def build_board_ed(c, cd):
             rows.append(f'<div id="{rid}" class="eb-row"><span class="eb-n">{n:02d}</span><span class="eb-t"><span class="eb-w"><span class="eb-x">{body}</span>{sk}</span></span></div>')
             ed_row_in(c, rid, m(r["t"]))
     art = motifs.render(c, cd["art"], API) if cd.get("art") else ""   # a small picture of what the words mean
-    inner = f'<div class="eb-head"><span>{html.escape(cd.get("label", ""))}</span><i></i></div>' + art + "".join(rows)
-    cid = wrap_card(c, cd, a, b, inner, extra_cls="eb")
+    # v2.4 default: no numbered list -> centre the whole card; a card can say align="left" / "center" (long sentences,
+    # news-like or data-heavy layouts read better left-aligned -- the user, 2026-11-06: keep room for sensible exceptions)
+    centred = cd.get("align", "center" if not any(("text" in r or "kv" in r) for r in cd["rows"]) else "left") == "center"
+    head = (f'<div class="eb-head{" c" if centred else ""}">' + ('<i class="l"></i>' if centred else "")
+            + f'<span>{html.escape(cd.get("label", ""))}</span><i></i></div>')
+    inner = head + art + "".join(rows)
+    cid = wrap_card(c, cd, a, b, inner, extra_cls="eb" + (" ebc" if centred else ""))
     for t_ in impacts:   # the card takes the hit of its conclusion
         c.js.append(f"tl.to('#{cid}-in',{{keyframes:[{{x:-8,y:3,duration:.045}},{{x:7,y:-2,duration:.045}},{{x:-4,y:1,duration:.05}},{{x:0,y:0,duration:.06}}]}},{r2(t_)});")
 

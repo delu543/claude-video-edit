@@ -39,7 +39,7 @@
 | 设计组件 | 信息卡、编号列表、毛笔删除线、结论板、迷你折线、对比立柱、标题卡、结尾卡……统一的频道外观 |
 | 动效 | 卡片小角度浮起入场；关键词在说到时才点亮；清单的勾画出来、对比的数字数上去；结论落下有分量；素材标签像纪录片字幕；全画面淡胶片颗粒 |
 | 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（先测量候选的起伏和低频再选，可主体曲 + 结尾曲拼接），比人声低约 10 LU 并在人声处自动让位；少量音效落在切点上 |
-| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、27 条必过项、渲染后测响度 |
+| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、31 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`（结构、来源、授权、字幕校正、没做到的地方） |
 
 ## 适用范围
@@ -198,7 +198,7 @@ CARDS = [
 ]
 ```
 
-`[金色强调]`、`{红色强调}` 是富文本标记。每种组件的完整写法见 [`templates/spec_example.py`](templates/spec_example.py)（虚构示例）；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
+`[金色强调]`、`{红色强调}` 是富文本标记。每种组件的完整写法见 [`templates/spec_example.py`](templates/spec_example.py)（虚构示例）；结尾记忆锚点场景见 [`templates/scene_ending_callback.py`](templates/scene_ending_callback.py)；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
 
 ## 素材与授权
 
@@ -215,7 +215,7 @@ CARDS = [
 
 ## 质量门槛
 
-渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：27 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
+渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：31 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
 - 头像里是完整的头部和头发；不上下分屏。
 - 字幕不把词拆成两行；最后一句完整说完、留一拍再结束。

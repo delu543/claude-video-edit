@@ -237,3 +237,36 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .card.bare.fz.hook::before { content:""; position:absolute; left:-70px; right:-70px; top:-70px; bottom:-70px; pointer-events:none;
   background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(6,6,8,.6), rgba(6,6,8,.34) 52%, rgba(6,6,8,0) 100%); }
 .card.bare.fz.hook > .hookline, .card.bare.fz.hook > .row { position:relative; }   /* text paints above the pool without a negative z-index */
+
+/* ==== v2.4 (2026-11-06) layout & material rules: one alignment and one material per card ==== */
+/* checks: one centred line of light type, each with a tick drawn by the same pen as arrows / rings (no glossy chips) */
+.eb-chips { display:flex !important; flex-wrap:nowrap !important; justify-content:center; align-items:center; gap:.9em !important; padding:10px 0 6px !important; }
+.eb-ck { display:inline-flex; align-items:center; gap:.32em; font-weight:600; font-size:1em; color:#F5F5F7; white-space:nowrap; letter-spacing:.01em; }
+.eb-tk { width:.82em; height:.72em; overflow:visible; flex:0 0 auto; transform:translateY(-.04em); }
+.eb-tk path { fill:none; stroke:#F0B44C; stroke-width:3.6; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:0; }
+/* a card with no numbered list is centred as a whole: head with rules on both sides, rows centred */
+.card.eb.ebc .eb-head.c { justify-content:center; }
+.card.eb.ebc .eb-head.c i { flex:0 0 120px; }
+.card.eb.ebc .eb-head.c i.l { background:linear-gradient(270deg, rgba(240,180,76,.7), rgba(240,180,76,0)); }
+.card.eb.ebc .eb-con { justify-content:center; }
+.card.eb.ebc .eb-big { text-align:center; }
+.card.eb.ebc .eb-art { display:flex; justify-content:center; }
+/* question lead: a quiet kicker between two short rules, never a badge pill; the whole block sits on the frame's centre line */
+.card.hook.q2c { text-align:center; }
+.card.hook.q2c .leadw { display:flex; justify-content:center; margin-bottom:22px; }
+.lead { display:flex !important; align-items:center; gap:18px; background:none !important; color:rgba(245,245,247,.78) !important; box-shadow:none !important;
+  font:500 32px 'Noto Sans SC' !important; letter-spacing:.16em !important; padding:0 !important; border-radius:0; text-shadow:0 2px 16px rgba(0,0,0,.6); }
+.lead i { display:block; width:56px; height:1.5px; background:rgba(240,180,76,.85); }
+.card.hook.q2c .hookline.q2 { text-align:center; }
+/* key facts of a news card: one centred line inside the card, under the screenshot (documentary style, no floating chips) */
+.nfacts { display:flex; justify-content:center; align-items:stretch; margin-top:22px; }
+.nf { display:flex; flex-direction:column; align-items:center; gap:6px; padding:0 34px; white-space:nowrap; }
+.nf + .nf { border-left:1px solid rgba(255,255,255,.16); }
+.nf .k { font:500 22px 'Noto Sans SC'; letter-spacing:.2em; color:rgba(245,245,247,.55); }
+.nf .v { font:600 38px 'Noto Sans SC'; color:#F5F5F7; }
+.nf .v em { font-style:normal; color:#F5BC55 !important; -webkit-text-fill-color:#F5BC55; background:none !important; }
+/* multi-line body text never strands a glyph on its own line */
+.eb-t, .eb-x, .clbl, .lb, .eb-kv .v { text-wrap:balance; }
+/* checks on two balanced rows (only when one row would drop below a readable size) */
+.eb-chips.two { flex-wrap:wrap !important; row-gap:.45em; }
+.eb-chips.two .eb-ckbr { flex-basis:100%; height:0; }

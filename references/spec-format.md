@@ -34,9 +34,9 @@
 | --- | --- | --- |
 | `hook` | 开头大字（无底板） | `rows=[{t,text} / {t,stamp}]` |
 | （所有卡片） | 可选 `enter`：`"rise"`、`"wipe"`、`"pop"`、`"slide"`、`"drop"`，指定入场方式；不指定时自动轮换，相邻两张不重复 | |
-| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单、`{t,stamp}` 印章、`{t,big}` 大字。可选 `art=dict(kind=gap|pile|walker|pair|coins, t=…, …[, style=chalk|solid])`：卡片标题下的小插画（参数见 toolkit.md；不写 `style` 时用 `STYLE["art"]`，默认 `chalk`）。`stamp` 是结论行：浅色正文 + 画出来的箭头，`[词]` 会被手绘圈住，`{词}` 是警示（珊瑚红圈 + ✕）|
-| `news` | 新闻截图卡 | `id`（对应 news.json）, `label`, `hl=[t,...]`（第 i 个时间对应第 i 句高亮） |
-| `pill` / `pill2` | 叠在新闻卡上的数据角标 | `text,t_in` / `items=[(t,标签,值)]` |
+| `board` | 通用信息卡 | `label`, `rows`。每行可以是：`{t,text[,strike=t]}` 文本（可带删除线）、`{t,kv=(左,右)}` 左右对照、`{checks=[(t,文字)...]}` 打勾清单（v2.4：默认同一行居中、画出来的勾；一行会小于 34 px 时均衡两行；2～4 项、每项 ≤ 6 字）。`board` 可写 `align="left"|"center"` 覆盖默认对齐（默认：有编号列表左对齐，否则居中）、`{t,stamp}` 印章、`{t,big}` 大字。可选 `art=dict(kind=gap|pile|walker|pair|coins, t=…, …[, style=chalk|solid])`：卡片标题下的小插画（参数见 toolkit.md；不写 `style` 时用 `STYLE["art"]`，默认 `chalk`）。`stamp` 是结论行：浅色正文 + 画出来的箭头，`[词]` 会被手绘圈住，`{词}` 是警示（珊瑚红圈 + ✕）|
+| `news` | 新闻截图卡 | `id`（对应 news.json）, `label`, `hl=[t,...]`（第 i 个时间对应第 i 句高亮）；可选 `facts=[(t, 标签, 值)]`：截图下方一行居中的关键事实（2～4 项，值里可用 `[数字]` 标金） |
+| `pill` / `pill2` | 旧的数据角标 | **频道外观下不用**（v2.4：漂浮在截图上的小框像临时插进去的）；数字写进 `news` 的 `facts` |
 | `stat` | 大数字滚动 + 对比条 | `label,tag,num,suf,t_num,bars={t,label,mult}` |
 | `stat2` | 两根竖柱对比（示意，标注"非等比"） | `label, a=(标签,值,t), b=(标签,值,t)`；**`heights=(a%, b%)` 必须和数字的大小方向一致**（默认 (100, 22) 是"b 远小于 a"；b 更大时写如 (12, 100)） |
 | `trend` | 折线趋势行 | `label, rows=[{t,name,dir:"up"/"down",note}]` |
@@ -59,7 +59,7 @@
 | `quote` | 原话引用卡 | `text`, `who`；可选 `src`（人物照片，自动转黑白并压暗） |
 | `clip` | 真实动态视频放进素材窗口（v2.0） | `src` + `start`，或 `items=[(t, 名字, 起始秒[, 取景])]` 按话切换；可选 `label`（窗口下部的字，可用 [强调]）、`label_t`（标签出现的时间）、`rate`（0.9 稍慢）、`band=(top,h)`、`credit=False` |
 | `scene` | 项目自己写的专业图解（极少用） | `fn`（`$P/scenes.py` 里的函数名，签名 `fn(c, cd, api)`），其余字段自定；写 `beats=[(t, "说明"), ...]` 让 pace.py 数到场景里的动作。`api` 提供 `wrap_card`、`rich_kw`、`m`、`sfx` 等 |
-| `finale` | 结尾逐句大字 + 结尾卡（`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
+| `finale` | 结尾逐句大字 + 结尾卡（v2.4：结尾卡只适合没有插画语言的片子；用了插画的片子结尾用 `scene` 做记忆锚点，见 `templates/scene_ending_callback.py`） （`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
 
 可选字段不写时会用旧版默认文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。
 

@@ -7,7 +7,7 @@ CACHE="${THAE_CACHE:-$HOME/.cache/talking-head-autoedit}"
 mkdir -p "$CACHE/bin"
 # machine-local overrides (tool paths that only exist on one computer); never committed
 LOCAL_ENV="${THAE_LOCAL_ENV:-$HOME/.config/talking-head-autoedit/env.local.sh}"
-[[ -f "$LOCAL_ENV" ]] && source "$LOCAL_ENV"
+[[ -f "$LOCAL_ENV" ]] && { source "$LOCAL_ENV" || true; }
 
 # ffmpeg + ffprobe (HyperFrames render/audio checks need both on PATH)
 if [[ -z "$FFBIN" ]]; then
