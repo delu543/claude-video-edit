@@ -12,6 +12,11 @@ carved mids: about 17 dB under the voice, inaudible once the phone is turned dow
              in pauses, gradual (60 ms attack, 700 ms release) so it breathes rather than pumps;
   3. level - measured where a phone hears it (L+R summed to mono, 300 Hz - 9 kHz): the bed sits --speech dB under the voice while speaking
              (default -11) and comes up to about -5 in the pauses. Judged by numbers, never "by ear" (we cannot listen).
+  4. lifts - v2.5 (2026-11-06, the user after v2: "BGM 声音稍微有点大……和人声听起来差不多大了"; "在结尾或者某些重点的地方
+             会把声音调大一点……正常的时候还是以人声为主"): defaults moved to -14 under the voice while speaking and a
+             smaller swell in pauses (duck 4 dB), and the bed is LIFTED only at the moments that carry the film: title
+             cards (+4 dB), music changes (+3), the ending (+5), plus any spec BGM_LIFTS = [(src_t0, src_t1, dB)]. Each
+             lift ramps up over 1 s and down over 1.5 s.
 Writes hf/assets/bgm/bed.m4a and prints the spec BGM line (volume 1.0, carve 0: the bed is already mixed)."""
 import os, re, shutil, subprocess, sys
 import numpy as np
@@ -21,7 +26,7 @@ args = sys.argv[1:]
 if not args: sys.exit(__doc__)
 src = args[0]
 opt = lambda k, d: float(args[args.index(k) + 1]) if k in args else d
-SPEECH, DUCK = opt("--speech", -11.0), opt("--duck", 5.5)
+SPEECH, DUCK = opt("--speech", -14.0), opt("--duck", 4.0)
 VOICE = "hf/assets/talk.mp4"
 TMP = os.path.join("src", "music", "_mix"); os.makedirs(TMP, exist_ok=True)
 TONE = ("highpass=f=45:poles=2,lowshelf=f=140:g=-3,equalizer=f=2600:t=q:w=1.1:g=-3,"
@@ -75,12 +80,45 @@ for ratio in (1.6, 2.0, 2.5, 3.0, 4.0, 5.0):
 ratio, out, bs, bp, depth = best
 vs = edb(V[speech])
 gain = SPEECH - (bs - vs)
+# ---- lifts: where the film wants the music forward (cut-timeline seconds)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.getcwd())
+lifts = []
+try:
+    import spec, json
+    from tmap import m as tm
+    for cd in spec.CARDS:
+        if cd["kind"] == "titlecard": lifts.append((tm(cd["t0"]) - 0.3, tm(cd["t1"]), 4.0))
+        if cd["kind"] == "finale": lifts.append((tm(cd.get("t_end", cd["t0"])), 1e9, 5.0))
+        if cd["kind"] == "scene" and cd.get("fn") == "ending": lifts.append((tm(cd["t0"]), 1e9, 5.0))
+    ch = os.path.join("src", "music", "changes.json")
+    if os.path.exists(ch):
+        lifts += [(c_["t"] - 0.5, c_["t"] + 2.5, 3.0) for c_ in json.load(open(ch))]
+    lifts += [(tm(a_), tm(b_), d_) for a_, b_, d_ in getattr(spec, "BGM_LIFTS", [])]
+except Exception as e_:
+    print("no lifts:", e_)
+rate = 100
+n_ = int(BED_DUR * rate) + 1
+tt = np.arange(n_) / rate
+curve = np.zeros(n_)
+for a_, b_, d_ in lifts:
+    up = np.clip((tt - (a_ - 1.0)) / 1.0, 0, 1); down = np.clip(1 - (tt - b_) / 1.5, 0, 1)
+    curve = np.maximum(curve, d_ * np.minimum(up, down))
+lifted = os.path.join(TMP, "lifted.wav")
+raw = subprocess.run([FF, "-v", "error", "-i", out, "-f", "f32le", "-ac", "2", "-ar", "48000", "-"], capture_output=True).stdout
+x = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
+g_ = 10 ** (np.interp(np.arange(len(x)) / 48000, tt, curve) / 20)
+x *= g_[:, None]
+subprocess.run([FF, "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", "48000", "-i", "-", lifted], input=x.astype(np.float32).tobytes(), check=True)
 final = "hf/assets/bgm/bed.m4a"; os.makedirs(os.path.dirname(final), exist_ok=True)
-run("-i", out, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.6:level=false", "-c:a", "aac", "-b:a", "256k", final)
+run("-i", lifted, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.7:level=false", "-c:a", "aac", "-b:a", "256k", final)
+lift_fr = np.interp(np.arange(len(V)) / 10, tt, curve) > 0.5
 F = frames(final)[: len(V)]; n = min(len(F), len(V))
-rs, rp = edb(F[:n][speech[:n]]) - vs, edb(F[:n][pause[:n]]) - vs
+base = ~lift_fr[:n]
+rs, rp = edb(F[:n][speech[:n] & base]) - vs, edb(F[:n][pause[:n] & base]) - vs
+rl = edb(F[:n][lift_fr[:n]]) - vs if lift_fr[:n].any() else float("nan")
 lu = re.findall(r"I:\s+(-?[\d.]+) LUFS", subprocess.run([FF, "-hide_banner", "-nostats", "-i", final, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr)
 print(f"duck ratio {ratio}: dips {depth:.1f} dB while speaking | gain {gain:+.1f} dB")
 print(f"phone band, vs the voice: {rs:+.1f} dB while speaking, {rp:+.1f} dB in pauses (target {SPEECH:+.0f} / about {SPEECH + DUCK:+.0f})")
+print(f"lifted moments: {len(lifts)} ({sum(1 for a_, b_, d_ in lifts if b_ > 1e8)} to the end), bed there {rl:+.1f} dB vs the speaking voice")
 print(f"{final}: {float(lu[-1]) if lu else 0:.1f} LUFS full band")
 print('spec.py:  BGM = dict(src="assets/bgm/bed.m4a", volume=1.0, start=0, carve=0)   # mixed by bgm_mix.py')

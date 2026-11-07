@@ -87,7 +87,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 8. **生成**：`zsh $SKILL/scripts/make.sh $P`（生成工程、打包字体、调色、给配乐做人声让位），然后在 `source env.sh` 之后 `npx hyperframes check --json`，error 必须清零（没 source 时 ffprobe 不在 PATH 上，会报一堆假的音频错误）。再跑一次 `npx hyperframes check --at $(cat check_at.txt)`：在每张卡落定的时刻查对比度和遮挡（金底金字这类问题默认采样抓不到）。
 
-9. **截帧自检**：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](references/qa-rubric.md) 第 C 节和 [pitfalls.md](references/pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
+9. **截帧自检**（含平台安全区：`"$FT_PY" -I $SKILL/scripts/safe_preview.py <截帧…> --out 安全区.jpg`，把 App 的遮挡区画在截帧上）：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](references/qa-rubric.md) 第 C 节和 [pitfalls.md](references/pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
 
 10. **配乐**（[audio.md](references/audio.md) 第 3 节）：
     - `source $SKILL/scripts/env.sh` 后 `npx hyperframes auth status`。未登录时，后台运行 `npx hyperframes auth login --device`，在内置浏览器打开 `https://app.heygen.com/oauth/device`，把命令打印的设备码告诉用户，由用户自己登录并批准；命令退出后再 `auth status` 确认。

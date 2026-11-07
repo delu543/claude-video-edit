@@ -39,7 +39,7 @@
 | 设计组件 | 信息卡、编号列表、毛笔删除线、结论板、迷你折线、对比立柱、标题卡、结尾卡……统一的频道外观 |
 | 动效 | 卡片小角度浮起入场；关键词在说到时才点亮；清单的勾画出来、对比的数字数上去；结论落下有分量；素材标签像纪录片字幕；全画面淡胶片颗粒 |
 | 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（先测量候选的起伏和低频再选，可主体曲 + 结尾曲拼接），比人声低约 10 LU 并在人声处自动让位；少量音效落在切点上 |
-| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、31 条必过项、渲染后测响度 |
+| 自检 | 节奏检查（`pace.py`，含素材重复检查）、HyperFrames 检查、逐卡截帧、32 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`（结构、来源、授权、字幕校正、没做到的地方） |
 
 ## 适用范围
@@ -215,7 +215,7 @@ CARDS = [
 
 ## 质量门槛
 
-渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：31 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
+渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：32 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
 - 头像里是完整的头部和头发；不上下分屏。
 - 字幕不把词拆成两行；最后一句完整说完、留一拍再结束。
@@ -262,6 +262,7 @@ scripts/
   motifs.py chalk.py chalk.cjs vendor/rough.cjs.js            文字卡小插画（粉笔线描 / 材质两种画法；项目可在 scenes.py 里写 art_<名字> 自己的插画）
   music_probe.py bgm_join.py bgm_mix.py                      选曲测量（手机频段、单声道兼容）、按结构换曲、整形 + 随人声让位 + 按手机外放定电平
   sfx_pack.mjs mix_preview.py finish_audio.sh                柔和音效包、离线混音测量 + 试听包、成片响度与真峰值
+  safe_preview.py                                            把抖音 / 视频号的界面遮挡区画在截帧上，检查安全区
   pace.py snap.py deliver_check.sh                             检查与交付
   face.swift ocr.swift ocrdump.swift seg.swift fit_clip.py     人脸、OCR、抠像、横屏适配
   benchmark/                重新实测对标视频的脚本

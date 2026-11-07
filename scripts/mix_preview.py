@@ -124,6 +124,9 @@ try:
     marks += [(m(cd["t0"]), "标题卡") for cd in spec.CARDS if cd["kind"] == "titlecard" and cd["t0"] > 3]
     fin = [cd for cd in spec.CARDS if cd["kind"] == "finale"]
     if fin: marks.append((m(fin[0].get("peak_t", fin[0]["rows"][0][0])), "结尾"))
+    end = [cd for cd in spec.CARDS if cd["kind"] == "scene" and cd.get("fn") == "ending"]
+    if end: marks.append((m(end[0]["t0"]) + 4, "结尾画面（配乐抬起）"))
+    marks += [(m(a_) + 1, "配乐抬起") for a_, b_, d_ in getattr(spec, "BGM_LIFTS", [])]
     marks.sort()
     keep = []
     for t, why in marks:   # one clip per moment: merge marks closer than 12 s

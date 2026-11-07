@@ -29,6 +29,15 @@ LIME = (getattr(spec, "THEME", {}) or {}).get("accent") or ("#F0B44C" if (getatt
 
 def r2(x): return round(x, 3)
 
+# ---------------------------------------------------------------- platform safe area (v2.5, 2026-11-06)
+# Measured on a published film (视频号 / 抖音 on a 19.5:9 iPhone): the app fills the screen height and crops ~50-60 px
+# off each side; its top bar (back, search) covers y < ~260, its button column covers x > ~890 from y ~930 down, and the
+# author / description / progress block covers y > ~1600 (higher with long descriptions). Third-party guides agree in
+# shape (top ~240, bottom 320-660, right column ~120-180) but disagree in numbers, so we keep a conservative margin:
+# anything that must be read or seen stays inside x 120..960, y 270..1480. Backgrounds and media may bleed to the edges.
+SAFE = dict(left=120, right=960, top=270, bottom=1480)
+CARD_W = 800          # x 130..930 (zones sit 10 px left of centre): text ends ~896, left of the app's button column
+
 # ---------------------------------------------------------------- modes / camera
 TR = 0.62  # mode transition length (edited s)
 AV_CY, AV_R = 382, 196  # top-centre avatar (AVATAR) circle centre y / radius
@@ -51,11 +60,12 @@ STYLE.update(getattr(spec, "STYLE", {}))
 EDITORIAL = STYLE.get("package", "editorial") == "editorial"
 # editorial frame plan: use the whole 9:16 height, not just the middle third.
 # Avatar, content and caption spread over ~280-1510; only the platform's own text area at the bottom stays free.
-if EDITORIAL:
-    CIRCLES.update(AVATAR=(540, 470, 186), PIP_TL=(190, 420, 140), PIP_TR=(890, 420, 140))
+if EDITORIAL:   # v2.5: every circle inside the safe area (was 190/890 wide and 1430 low: cropped and under the app's text)
+    CIRCLES.update(AVATAR=(540, 470, 186), PIP_TL=(252, 450, 130), PIP_TR=(828, 450, 130),
+                   PIP_BL=(252, 1360, 118), PIP_BR=(828, 1360, 118))
 CAP_TOP = {"FULL": 1240, "AVATAR": 1258, "PIP_TL": 1258, "PIP_TR": 1258, "PIP_BL": 1182, "PIP_BR": 1182, "GFX": 1258}
 if EDITORIAL:
-    CAP_TOP.update(AVATAR=1440, PIP_TL=1360, PIP_TR=1360, GFX=1330)
+    CAP_TOP.update(AVATAR=1396, PIP_TL=1340, PIP_TR=1340, GFX=1330, PIP_BL=1158, PIP_BR=1158)
 MODES = [(m(x[0]), LEGACY.get(x[1], x[1])) for x in spec.MODES]
 TRANS = {round(m(x[0]), 3): x[2] for x in spec.MODES if len(x) > 2}   # per-switch transition style, when given
 
@@ -205,7 +215,7 @@ for i, (s, md) in enumerate(MODES[1:]):
         sfx(s, w, 1.6 if w == "swipe-digital" else 0.2, 0.06)
 
 # ---------------------------------------------------------------- zones
-def zone_style(md, w=900):
+def zone_style(md, w=CARD_W):
     left = (1080 - w) // 2
     if md == "FULL": return f"left:{left}px;width:{w}px;bottom:{1920-1226}px;"
     if md in ("PIP_BL", "PIP_BR"): return f"left:{left}px;width:{w}px;top:300px;"
@@ -255,7 +265,7 @@ def pick_enter(card):
 ENTER = ENTERS["rise"]
 EXIT = "{opacity:0,scale:.93,filter:'blur(12px)',duration:.4,ease:'power2.in'}"   # recede into depth, not slide away
 
-def wrap_card(c, card, a, b, inner, glass=True, md=None, w=900, extra_cls=""):
+def wrap_card(c, card, a, b, inner, glass=True, md=None, w=CARD_W, extra_cls=""):
     """timed .clip wrapper + transformed inner card."""
     chrome = glass and not EDITORIAL   # corner ticks + scan line are HUD language; the editorial package drops them
     cid = c.uid("k")
@@ -393,7 +403,7 @@ def build_hook(c, cd):
             row_in(c, rid, m(r["t"]), "stamp")
         else:
             # one line, never a stranded last glyph: shrink long lines to fit the 900 px card (86 px max)
-            fs, body = fit_text(r["text"], 880, 86, "hook")
+            fs, body = fit_text(r["text"], CARD_W - 20, 86, "hook")
             rows.append(f'<div id="{rid}" class="hookline" style="font-size:{fs}px">{body}</div>')
             row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.18, 0.05)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook")
@@ -403,7 +413,7 @@ NEWS = json.load(open(_np)) if os.path.exists(_np) else {}
 def build_news(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     n = NEWS[cd["id"]]
-    W = 880
+    W = CARD_W - 20   # v2.5: the screenshot follows the card width (a fixed 880 poked out of the narrower safe-area card)
     H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(mode_at(a + 0.01), 400)   # screenshot window per layout
     facts = cd.get("facts") or []
     if facts: H -= 110   # v2.4: the fact line lives inside the card, the window gives it the room
@@ -425,8 +435,10 @@ def build_news(c, cd):
             js_after.append(f"tl.fromTo('#{mid}',{{scaleX:0}},{{scaleX:1,duration:.38,ease:'power2.inOut'}},{c.L(m(ht)+0.75+j*0.36)});")
         sfx(m(ht) + 0.75, "key-press", 1.8)
     src = html.escape(n["source"]); date = html.escape(n["date"])
+    # the header stays one line inside the narrower safe-area card: a long source name gets a smaller size, not a wrap
+    src_fs = max(18, min(26, int((W - 330) / max(1.0, glyph_w(n["source"]) * 1.0))))
     inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>'
-             f'<div class="nw"><div class="nchrome"><span class="nsrc">{src}</span><span class="ndate">{date}</span><span class="ntag">原文截图</span></div>'
+             f'<div class="nw"><div class="nchrome"><span class="nsrc" style="font-size:{src_fs}px">{src}</span><span class="ndate">{date}</span><span class="ntag">原文截图</span></div>'
              f'<div class="nbody" style="height:{H}px"><div id="{cid}-pan" class="npan">'
              f'<img src="assets/news/{cd["id"]}.png" style="width:{W}px;height:{img_h:.0f}px" alt="">{"".join(marks)}</div>'
              f'<i class="nfade"></i></div></div>')
@@ -438,7 +450,7 @@ def build_news(c, cd):
             c.js.append(f"tl.fromTo('#{fid}',{{opacity:0,y:14}},{{opacity:1,y:0,duration:.5,ease:'power2.out'}},{c.L(m(t))});")
             sfx(m(t), "pop", 0.22)
         inner += f'<div class="nfacts">{"".join(fs_)}</div>'
-    kid = wrap_card(c, cd, a, b, inner, w=940)
+    kid = wrap_card(c, cd, a, b, inner, w=CARD_W + 40)
     c.js.append(f"tl.fromTo('#{kid}-in',{{rotationX:22,transformPerspective:1400}},{{rotationX:0,duration:.9,ease:'expo.out'}},{c.L(a)});")
     c.js.append(f"tl.fromTo('#{cid}-pan',{{y:0}},{{y:0,duration:.01}},{c.L(a)});")
     for t, pan in pans:
@@ -549,7 +561,7 @@ def build_question2(c, cd):
     t, s = cd["lead"]
     rid = c.uid("ql"); rows.append(f'<div class="leadw"><div id="{rid}" class="lead"><i></i><span>{html.escape(s)}</span><i></i></div></div>'); row_in(c, rid, m(t))
     for t, s in cd["q"]:
-        rid = c.uid("qq"); fs, body = fit_text(s, 880, 96, "q2"); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
+        rid = c.uid("qq"); fs, body = fit_text(s, CARD_W - 20, 96, "q2"); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
         sfx(m(t), "ping", 0.3)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook q2c")
 
@@ -558,7 +570,7 @@ def build_chapter(c, cd):
     cid = c.uid("ch")
     md = mode_at(a + 0.01)
     c.html.append(f'<div id="{cid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="5">'
-                  f'<div id="{cid}-in" class="chap" style="{zone_style(md, 900)}"><div class="chn">CHAPTER {cd["num"]}</div>'
+                  f'<div id="{cid}-in" class="chap" style="{zone_style(md, CARD_W)}"><div class="chn">CHAPTER {cd["num"]}</div>'
                   f'<div id="{cid}-l" class="chl"></div><div class="cht">{rich_chars(cd["title"])}</div></div></div>')
     la = c.L(a)
     c.js.append(f"tl.fromTo('#{cid}-in .chn',{{opacity:0,x:-30}},{{opacity:1,x:0,duration:.5,ease:'expo.out'}},{la});")
@@ -673,7 +685,7 @@ def build_ledger(c, cd):
              f'<div class="bcols"><div class="bc"><div class="bct r">{cols[0]}</div><i></i><i></i><i></i></div>'
              f'<div class="bc"><div class="bct l">{cols[1]}</div><i></i><i></i><i></i></div></div>'
              f'<div id="{sk}" class="tok r">{toks[0]}</div><div id="{tr}" class="tok l">{toks[1]}</div></div>')
-    wrap_card(c, cd, a, b, inner, w=940)
+    wrap_card(c, cd, a, b, inner, w=CARD_W + 40)
     for i_, t in ((up, cd["up_t"]), (dn, cd["down_t"])):
         row_in(c, i_, m(t)); sfx(m(t), "ping", 0.25)
     c.js.append(f"tl.fromTo('#{book}',{{opacity:0,y:30,rotationX:30,transformPerspective:1200}},{{opacity:1,y:0,rotationX:0,duration:.8,ease:'expo.out'}},{T(cd['book_t'])});")
@@ -755,7 +767,7 @@ def build_finale(c, cd):
     # one line at a time, centred in the chest zone, big
     for i, (rid, t, s) in enumerate(rows):
         end = rows[i + 1][1] if i + 1 < len(rows) else m(cd["t_end"])
-        fs, body = fit_text(s, 960, 104, "fin")
+        fs, body = fit_text(s, SAFE["right"] - SAFE["left"], 104, "fin")
         c.html.append(f'<div id="{rid}" class="clip slot" data-start="{c.L(t)}" data-duration="{r2(end-t)}" data-track-index="{3+i%2}">'
                       f'<div id="{rid}-in" class="fin" style="font-size:{fs}px">{body}</div></div>')
         c.js.append(f"tl.fromTo('#{rid}-in .c',{{opacity:0,yPercent:70,filter:'blur(10px)'}},{{opacity:1,yPercent:0,filter:'blur(0px)',duration:.5,ease:'expo.out',stagger:.03}},{c.L(t)});")
@@ -818,7 +830,7 @@ def build_media_items(c, cd):
         if md == "GFX":   # a full-frame fill only when nobody is on screen (it would cover the avatar)
             parts.append(f'<div id="{mid}-f{k}" class="md-fill" style="background-image:url({blurred_fill(name, src)})"></div>')
         cr = media_credit(name)
-        if cr: creds.append(cr.replace("图：", ""))
+        if cr and cr.replace("图：", "") not in creds: creds.append(cr.replace("图：", ""))   # once per source
     parts.append(f'<div class="md-band" style="top:{top}px;height:{h}px">')
     for k, it in enumerate(items):
         pos = it[2] if len(it) > 2 else "50% 50%"
@@ -1161,13 +1173,13 @@ def build_board_ed(c, cd):
             for t, s_ in r["checks"]:
                 total += glyph_w(s_) + 1.3
             n_ck = len(r["checks"])
-            fs = min(42, int(860 / max(1.0, total + 0.9 * (n_ck - 1))))
+            fs = min(42, int((CARD_W - 60) / max(1.0, total + 0.9 * (n_ck - 1))))
             split = None
             if fs < 34 and n_ck >= 3:   # v2.4: readable first -- two balanced centred rows rather than squinting type
                 split = (n_ck + 1) // 2
                 widths = [glyph_w(x) + 1.3 for _, x in r["checks"]]
                 w1, w2 = sum(widths[:split]) + 0.9 * (split - 1), sum(widths[split:]) + 0.9 * (n_ck - split - 1)
-                fs = min(42, int(860 / max(w1, w2)))
+                fs = min(42, int((CARD_W - 60) / max(w1, w2)))
             if fs < 30:
                 raise SystemExit(f"!! checks too long even on two rows: {[s_ for _, s_ in r['checks']]} -- shorten them")
             for k_, (t, s_) in enumerate(r["checks"]):
@@ -1586,7 +1598,7 @@ def build_root(keys, chapters):
         js.append(f"(function(){{const el=document.getElementById('tagt');const o={{v:0}};"
                   f"tl.fromTo(o,{{v:{DUR}}},{{v:0,duration:{DUR},ease:'none',onUpdate:()=>{{const s=Math.max(0,Math.ceil(o.v));el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}}}},0);}})();")
         for s0, md0 in MODES:   # shares the top only with a top-right avatar (benchmark); off on GFX, AVATAR, PIP_TL
-            js.append(f"tl.to('#tag',{{opacity:{0 if md0 in ('GFX', 'AVATAR', 'PIP_TL') else 1},duration:.2}},{r2(s0)});")
+            js.append(f"tl.to('#tag',{{opacity:{0 if md0 in ('GFX', 'AVATAR', 'PIP_TL', 'PIP_BL', 'PIP_BR') else 1},duration:.2}},{r2(s0)});")
     bgm = getattr(spec, "BGM", None)   # dict(src="assets/bgm/x.mp3", volume=0.12, start=0)
     if bgm:
         # fade the bed out across the held beat after the last word (starts ~0.5 s before the voice stops)

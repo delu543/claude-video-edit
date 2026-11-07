@@ -4,6 +4,8 @@
 
 ## 截帧自检（每次渲染前都过一遍）
 
+- [ ] 用 `safe_preview.py` 看过：App 的顶部栏、右侧按钮列、底部文案区和左右裁切都没有压住脸、字、头像（2026-11-06：标签被返回键压住、左下圆形头像贴边，v2.5 起有安全区）。
+
 - [ ] FULL 卡片没有挡住嘴和下巴（卡片顶部 ≥ 约 940，推近时更低）。
 - [ ] 没有上下分屏；卡片底边不压字幕（各版式字幕位置见 `design-system.md`）。
 - [ ] 角落头像没有被卡片压住、没有贴边；右下角头像会被平台点赞栏挡住，少用。
@@ -75,6 +77,7 @@
 
 ## 渲染与检查
 
+- **检查结果别只看顶层字段**（2026-11-06）：`hyperframes check --json` 的结果按 `lint / runtime / layout / contrast / craft / audio` 分节，每节有 `errorCount`、`warningCount`；顶层没有 `errors` 字段。只读顶层会一直得到"0 个问题"。看 `ok`，并逐节列出 error 和 warning。
 - **脚本静默退出**（2026-11-06）：本机的 `env.local.sh` 每行是 `[[ 条件 ]] && export …`，变量已设置时最后一行返回 1；`make.sh`、`deliver_check.sh` 都是 `set -e`，在当前 shell 已 source 过 env.sh 的情况下再调用，就在 source 那一行悄悄退出，什么也不打印（生成没跑、响度没量）。env.sh 现在用 `{ source … || true; }`。看到脚本没有输出，先怀疑这个。
 - **先 `source scripts/env.sh`**：否则 ffmpeg / ffprobe 不在 PATH 上，`hyperframes check` 会报几十个假的音频错误，渲染的混音也会失败。
 - **CLI 版本**：裸 `npx hyperframes` 会去拉 npm 上的最新版；新版刚发布、安装包还没就位时会 404，渲染直接失败。渲染、检查用工程 `package.json` 里锁定的版本：`npx --yes hyperframes@<锁定版本> render …`（或 `npm run render -- …`）。
