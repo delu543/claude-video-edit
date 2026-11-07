@@ -16,6 +16,9 @@ cd hf && npx hyperframes media-treatment --selector "#talk" --grading '{"preset"
 if grep -q 'id="bgm"' index.html; then
   [[ -d node_modules/@hyperframes/core ]] || npm i -D @hyperframes/core >/dev/null 2>&1 || echo "!! could not install @hyperframes/core: music not carved"
   CARVE=$(cd "$P" && python3 -I -c "import sys;sys.path.insert(0,'.');import spec;print((getattr(spec,'BGM',{}) or {}).get('carve',0.8))")
-  node "$HOME/.claude/skills/hyperframes-audio/scripts/carve.mjs" --comp index.html --bed bgm --voice talk --strength "$CARVE" | tail -2
+  # v2.4: carve 0 = the bed was already ducked and levelled by bgm_mix.py (phone-speaker safe); no second carve
+  if [[ "$CARVE" != "0" && "$CARVE" != "0.0" ]]; then
+    node "$HOME/.claude/skills/hyperframes-audio/scripts/carve.mjs" --comp index.html --bed bgm --voice talk --strength "$CARVE" | tail -2
+  fi
 fi
 echo "built $P/hf"

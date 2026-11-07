@@ -714,7 +714,7 @@ def build_finale(c, cd):
     c.js.append(f"tl.fromTo('#{eid}-in > div',{{opacity:0,y:30,filter:'blur(10px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.6,ease:'expo.out',stagger:.22}},{c.L(te)+0.1});")
     peak = m(cd.get("peak_t", cd["rows"][1][0]))   # the line the riser builds into
     sfx(peak, "impact-bass-2", 0.3)
-    sfx(peak - 9.6, "riser", 0.10)
+    sfx(peak - (SFX_DUR["riser"] - 0.4), "riser", 0.10)   # the riser's top lands on the line (10 s library / 2.5 s soft pack)
     sfx(te, "impact-bass-1", 0.22)
 
 
@@ -1120,7 +1120,11 @@ def build_board_ed(c, cd):
             c.js.append(f"tl.fromTo('#{rid} .eb-ar path',{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.4,ease:'power2.out',stagger:.18}},{r2(t_ + 0.1)});")
             if "<em" in body:
                 c.js.append(f"tl.fromTo('#{rid} .cr-o path',{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.6,ease:'power1.inOut'}},{r2(t_ + 0.4)});")
-            sfx(m(r["t"]), "click-soft", 0.24)
+            # v2.4: the ring is drawn by hand, so it sounds like a marker on paper (when the project has the soft pack)
+            if "<em" in body and os.path.exists(os.path.join(HF, "assets", "sfx", "pen-circle.mp3")):
+                sfx(m(r["t"]) + 0.4, "pen-circle", 0.9)
+            else:
+                sfx(m(r["t"]), "click-soft", 0.24)
         elif "big" in r:
             # the glint is a copy of the line (a ::after, so checks don't see overlapping text) clipped to its own glyphs: light passes over the letters only (a
             # blended band over the whole box showed as a grey rectangle on the dark card, 2026-11-05)
@@ -1270,6 +1274,10 @@ def editorial(part):
     return css[:k] if part == "root" else css[k:]
 CSS_CARDS = FONTS + style("cards.css") + "\n" + (editorial("cards") if EDITORIAL else "") + "\n" + look_css() + "\n" + (getattr(PROJECT_SCENES, "CSS", "") if PROJECT_SCENES else "")
 SFX_DUR = dict(whoosh=0.575, **{'whoosh-cinematic':5.544}, **{'swipe-digital':0.912, 'click-soft':0.366, 'impact-bass-1':2.116, 'impact-bass-2':2.592, 'glitch-1':2.638, 'glitch-3':3.096, 'key-press':0.432}, pop=0.72, ping=1.32, riser=10.032, shutter=0.34, error=1.62, typing=1.541)
+_pack = os.path.join(HF, "assets", "sfx", "PACK.json")   # v2.4: sfx_pack.mjs swapped some files: use their real lengths
+if os.path.exists(_pack):
+    for _s in json.load(open(_pack))["sounds"]:
+        SFX_DUR[os.path.basename(_s["file"])[:-4]] = _s["duration"]
 
 FULL_SPANS = [(s0, (MODES[i + 1][0] if i + 1 < len(MODES) else DUR)) for i, (s0, md0) in enumerate(MODES) if md0 == "FULL"]
 
@@ -1552,7 +1560,7 @@ API = types.SimpleNamespace(m=m, r2=r2, sfx=sfx, mode_at=mode_at, video=video, c
                             DUR=DUR, rich=rich, rich_chars=rich_chars, esc=html.escape, fit_title=fit_title,
                             media_credit=media_credit, blurred_fill=blurred_fill, MEDIA_DIR=MEDIA_DIR, CLIP_DIR=CLIP_DIR, HF=HF,
                             wrap_card=wrap_card, card_span=card_span, rich_kw=rich_kw, spoken_at=spoken_at, LIME=LIME, BRUSH=BRUSH,
-                            ART_STYLE=STYLE.get("art", "chalk"))
+                            ART_STYLE=STYLE.get("art", "chalk"), PROJECT_SCENES=PROJECT_SCENES)
 
 def main():
     comps = {}

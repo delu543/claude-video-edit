@@ -91,12 +91,14 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 10. **配乐**（[audio.md](references/audio.md) 第 3 节）：
     - `source $SKILL/scripts/env.sh` 后 `npx hyperframes auth status`。未登录时，后台运行 `npx hyperframes auth login --device`，在内置浏览器打开 `https://app.heygen.com/oauth/device`，把命令打印的设备码告诉用户，由用户自己登录并批准；命令退出后再 `auth status` 确认。
-    - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选；按 [audio.md](references/audio.md) 的"选曲方法"下载几首、测量后再选，需要时用 `scripts/bgm_join.py` 把主体曲和结尾曲按片子结构拼好，并打印 spec 里的 `BGM` 行。
+    - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选；按 [audio.md](references/audio.md) 的"选曲方法"下载几首，`music_probe.py` 量手机频段、单声道兼容性、起伏后再选；`bgm_join.py` 按段落拼（在标题卡 `cut`、在故事开头 `dip`），`bgm_mix.py` 整形、随人声让位、按手机外放定电平，写出 `hf/assets/bgm/bed.m4a`。
+    - `node $SKILL/scripts/sfx_pack.mjs`：把音效换成柔和的一套（只进项目，不进仓库）。
+    - 重新 `make.sh` 后跑 `"$FT_PY" -I $SKILL/scripts/mix_preview.py`：量配乐/人声差、单声道兼容性、音效电平，并生成 `audition/` 试听包。**渲染前把试听包发给用户**，请他用自己的手机外放听（数字不能代替耳朵）。
     - 用户不要配乐就照做，并在交付里写明。不擅自用本地模型生成配乐。
 
 11. **渲染前评分**：按 [qa-rubric.md](references/qa-rubric.md) 打分，必过项全过、总分 ≥ 85 才渲染；分数和扣分项写进 plan.md。
 
-12. **渲染**：先 `npx hyperframes preview --background`，告诉用户可以在 Studio 里继续改；再 `npm run render -- -q delivery -o renders/<标题>_v<N>.mp4`（用工程锁定的 CLI 版本；5～6 分钟约 22 分钟，放后台跑）。渲染前先列出全部字幕组，确认没有把词拆成两行（见 pitfalls.md）。渲染完 `zsh $SKILL/scripts/deliver_check.sh <成片>`：响度 −16～−14 LUFS、峰值 ≤ −1 dB，低于 −16 就只调音频增益（视频流复制，不重渲染）；并打开 8 帧拼图看一遍。
+12. **渲染**：先 `npx hyperframes preview --background`，告诉用户可以在 Studio 里继续改；再 `npm run render -- -q delivery -o renders/<标题>_v<N>.mp4`（用工程锁定的 CLI 版本；5～6 分钟约 22 分钟，放后台跑）。渲染前先列出全部字幕组，确认没有把词拆成两行（见 pitfalls.md）。渲染输出 `<标题>_v<N>_raw.mp4`，再 `zsh $SKILL/scripts/finish_audio.sh <raw> <标题>_v<N>.mp4`：两遍 loudnorm 线性增益到 −14.5 LUFS、真峰值 −1.5 dB（视频流复制，不重渲染），它会接着跑 `deliver_check.sh`；打开 8 帧拼图看一遍。
 
 13. **交付**：按 [qa-rubric.md](references/qa-rubric.md) 第 D 节写 `交付说明.md`，连同成片发给用户。只说"已测量""已抽帧检查"，不说"已试听""已上线"。
 

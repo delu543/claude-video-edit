@@ -44,7 +44,8 @@ const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
           if (!rg) { hl.push({ phrase: ph, missing: true }); continue; }
           const rects = [...rg.getClientRects()].map(q => ({ x: q.left, y: q.top + sy, w: q.width, h: q.height }));
           hl.push({ phrase: ph, rects });
-          for (const q of rects) bottom = Math.max(bottom, q.y + q.h + 60);
+          // room below the last highlight, so the card can scroll it to ~42% of the window instead of the top edge
+          for (const q of rects) bottom = Math.max(bottom, q.y + q.h + (c.padBottom || 220));
         }
         return { tTop, bottom, hl, sy, docW: document.documentElement.clientWidth };
       };

@@ -319,6 +319,9 @@ KINDS = {"solid": dict(gap=gap, pile=pile, walker=walker, pair=pair, coins=coins
 def render(c, art, api):
     style = art.get("style") or getattr(api, "ART_STYLE", "chalk")
     kinds = KINDS.get(style)
+    own = getattr(getattr(api, "PROJECT_SCENES", None), "art_" + art["kind"], None)
+    if own is not None and (kinds is None or art["kind"] not in kinds):   # a motif drawn for this film (scenes.py: def art_<kind>)
+        return f'<div class="eb-art {style}">{own(c, art, api)}</div>'
     if kinds is None or art["kind"] not in kinds:
         raise SystemExit(f"art kind '{art['kind']}' / style '{style}' not in motifs.KINDS: { {k: sorted(v) for k, v in KINDS.items()} }")
     return f'<div class="eb-art {style}">{kinds[art["kind"]](c, art, api)}</div>'

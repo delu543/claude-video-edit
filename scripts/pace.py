@@ -33,6 +33,14 @@ def walk(x):
                 ev.append(m(v))
             elif k == "hl":
                 ev.extend(m(t) + 0.75 for t in v)
+            elif k == "art" and isinstance(v, dict):   # v2.4: an illustration's drawing steps are visual events too
+                for kk, vv in v.items():
+                    if isinstance(vv, (int, float)) and kk not in ("w", "h"): ev.append(m(vv))
+                    elif isinstance(vv, (list, tuple)): ev.extend(m(t) for t in vv if isinstance(t, (int, float)))
+            elif (k.startswith("t_") or k == "label_t") and isinstance(v, (int, float)):
+                ev.append(m(v))
+            elif k.startswith("t_") and isinstance(v, (list, tuple)) and all(isinstance(t, (int, float)) for t in v):
+                ev.extend(m(t) for t in v)
             else:
                 walk(v)
     elif isinstance(x, (list, tuple)):
