@@ -149,3 +149,14 @@ dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<m
 - `kind="recap"`: the items are one centred block with a shared left edge (numbers / = / + in fixed columns); `key` is the marker shown (use the same numbering as the method labels, e.g. "1", "2", "3"). Keep the whole card between y 300 and 1440 (`top=`, `art_h=`); `layout_audit.cjs` reports it when it is not.
 - Stage `text` layers are screen-space: a stage `cam` push or a `moves` entry on the drawing a label belongs to pulls them apart. Move drawings without labels, or keep labelled drawings still.
 - After building, run `node scripts/layout_audit.cjs` with the preview server up (SKILL step 9): no 严重 events before rendering.
+
+
+## v2.9: generated art in a stage
+
+Assets come from `art_assets.py` (`hf/assets/art/<name>.png`, parts `<name>__<part>.png`) and must have passed `cut --approve`.
+
+`dict(id="beam", art="scale__beam", x=541, y=942, w=409, z=0, t=130.1, enter="fade")`: `x, y` are the centre in frame px; give `w` or `h` (both = drawn at that size, e.g. a coin lying flat); `o=.5` dims it; `enter` also takes `settle` (a short landing that does not reach the words above).
+
+Moving parts are ordinary `moves`: `(131.3, "beam", dict(rot=-7, transformOrigin="'204.6px 32.5px'", dur=.8, ease="power2.out"))`. Things that rest on a moving part get the same `y` move. A layer added while its parent is displaced is placed at the displaced position and moved back with it. List layers back to front (the beam before the stand).
+
+The first `art` layer must land at least 0.6 s after a layout change, and a headline keeps 36 px from an art layer (the build reports both).

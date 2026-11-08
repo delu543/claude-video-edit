@@ -180,6 +180,18 @@ def build(c, cd, A):
                      + (f'<i class="stg-light" style="width:{w * 1.5:.0f}px;height:{h * 1.4:.0f}px;left:{-w * .25:.0f}px;top:{-h * .2:.0f}px"></i>' if l.get("light", True) else "")
                      + f'<img class="stg-cut" src="{rel}" style="width:{w}px;height:{h:.0f}px;filter:{filt} drop-shadow(0 24px 30px rgba(0,0,0,.55))" alt="">'
                      + (f'<i id="{el}-sh" class="stg-shine" style="width:{w}px;height:{h:.0f}px;-webkit-mask-image:url({rel});mask-image:url({rel})"></i>' if "shine" in l else ""))
+        elif "art" in l:   # v2.9: a generated, cut-out subject (art_assets.py); transparent, so it sits on the channel's own ground
+            fp = os.path.join(A.HF, "assets", "art", l["art"] + ".png")
+            if not os.path.exists(fp): raise SystemExit(f"!! stage: no art asset {l['art']} -- run art_assets.py cut first")
+            idx_ = os.path.join(A.HF, "assets", "art", "INDEX.json")
+            if not os.path.exists(idx_) or l["art"].split("__")[0] not in __import__("json").load(open(idx_, encoding="utf-8")):
+                raise SystemExit(f"!! stage: art asset {l['art']} has not passed review -- run art_assets.py cut --approve after looking at art/_cut_review.jpg")
+            iw, ih = _img_size(fp)
+            if l.get("h") and "w" not in l: h = l["h"]; w = h * iw / ih
+            elif not l.get("h"): h = w * ih / iw                  # both given: the asset is drawn at that size (a coin lying flat)
+            inner = f'<img class="stg-art" src="assets/art/{l["art"]}.png" style="display:block;width:{w:.1f}px;height:{h:.1f}px;opacity:{l.get("o", 1)}" alt="">'
+            if md != "GFX" and m(l["t"]) - a < 0.55:   # the layout morph takes 0.62 s: nothing arrives over the full-screen presenter
+                print(f"!! stage @{cd['t0']}: art '{l['art']}' lands {m(l['t']) - a:.2f}s after the layout change -- wait until it has settled (>= 0.6 s)")
         elif "photo" in l:
             h = h or w * 0.7
             pos = l.get("pos", "50% 50%")
@@ -380,6 +392,9 @@ def build(c, cd, A):
             ox, oy, ow, oh, oz = geo[o["id"]]
             if not oh: continue
             bx, by, bw, bh = proj(ox, oy, oz, ow, oh)
+            if "art" in o and l.get("style", "title") in ("title", "metal"):   # v2.9: a headline keeps 36 px from an art subject
+                gy = max(by - (tb[1] + tb[3]), tb[1] - (by + bh)); gx = max(bx - (tb[0] + tb[2]), tb[0] - (bx + bw))
+                if max(gx, gy) < 36: print(f"!! stage @{cd['t0']}: headline '{l['text']}' is only {max(gx, gy):.0f}px from art '{o['id']}' (needs 36) -- give it air")
             if "ring" in o and o.get("stall", 1) <= .55 and o.get("start", -90) == 180: bh *= .5   # only its upper half is drawn
             if bx < tb[0] + tb[2] - 8 and tb[0] + 8 < bx + bw and by < tb[1] + tb[3] - 8 and tb[1] + 8 < by + bh:
                 print(f"!! stage @{cd['t0']}: text '{l['text']}' overlaps '{o['id']}' -- move one of them")
@@ -403,6 +418,7 @@ _ENTER = {
     "rise": "{opacity:0,y:70,scale:.94,filter:'blur(14px)'},{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
     "drop": "{opacity:0,y:-90,rotation:-4,filter:'blur(10px)'},{opacity:1,y:0,rotation:0,filter:'blur(0px)',duration:.85,ease:'springSoft'}",
     "pop":  "{opacity:0,scale:.55,filter:'blur(8px)'},{opacity:1,scale:1,filter:'blur(0px)',duration:.7,ease:'springPunch'}",
+    "settle": "{opacity:0,y:-34,filter:'blur(6px)'},{opacity:1,y:0,filter:'blur(0px)',duration:.6,ease:'springSoft'}",   # v2.9: a short landing that never reaches the words above
     "fade": "{opacity:0,y:18,filter:'blur(10px)'},{opacity:1,y:0,filter:'blur(0px)',duration:.7,ease:'power2.out'}",
     "left": "{opacity:0,x:-160,filter:'blur(12px)'},{opacity:1,x:0,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
     "right": "{opacity:0,x:160,filter:'blur(12px)'},{opacity:1,x:0,filter:'blur(0px)',duration:.9,ease:'springSoft'}",

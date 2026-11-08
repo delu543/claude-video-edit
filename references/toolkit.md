@@ -225,3 +225,8 @@ Use a `stage` when one idea deserves a composed picture instead of a strip insid
 ## v2.8 retention and saves (2026-11-07)
 
 Golden 3 s: one focal headline at frame 0 that also names the topic, camera already settling, voice and music from the start. Mid-film: a roadmap when the speaker announces "N things", method kickers when the speaker gives a how-to, the same names everywhere. Ending: a structured takeaway the viewer would screenshot -- recap (name = action + action), or a comparison, a step list, a single line -- chosen by the content, in the channel's light line and serif voice, assembled on the last sentences and held still at the end (END_TAIL). The point is the viewer's takeaway, not the format: skip what the content does not support.
+
+
+## v2.9 generated concept art (optional layer)
+
+When a sentence names a concept, relation or metaphor that deserves visual weight (a balance, a row of replaceable people, a road, a door, a lever), use an isolated generated subject in the film's single art language, cut out and split into moving parts, as `art=` stage layers. The drawing brings weight; the motion carries the meaning, on the words (the beam tilts on "没给你的", the coin lands on "补给你"). Keep the hand-coded chalk for annotation: arrows, underlines, circles, charts. Real people, events, evidence: real material only (requirements section 17).

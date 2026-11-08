@@ -1,0 +1,30 @@
+{
+ "style": "ivory_chalk",
+ "assets": {
+  "scale": {
+   "line": "哪怕公司没给你，市场也会早晚补给你",
+   "why": "一个差距被补平的关系",
+   "prompt": "An antique balance scale on a central post, perfectly level, one round shallow pan hanging on thin chains from each end",
+   "w": 1536, "h": 1024, "cut": "luma", "lo": 0.10, "hi": 0.30,
+   "parts": {
+    "beam":  {"box": [280, 195, 1262, 332], "erase": [[705, 0, 838, 9999]]},
+    "stand": {"box": [630, 115, 915, 895], "erase": [[0, 0, 693, 345], [850, 0, 9999, 345]]},
+    "pan_l": {"box": [130, 322, 560, 890], "erase": [[0, 0, 9999, 327]]},
+    "pan_r": {"box": [1005, 322, 1435, 890], "erase": [[0, 0, 9999, 327]]}
+   }
+  },
+  "worker": {
+   "line": "谁都能替代的这些杂活细活",
+   "why": "一排可以互相替换的人",
+   "prompt": "One office worker standing, full body from head to shoes, plain shirt and tie, head slightly bowed, face left blank",
+   "cut": "luma"
+  },
+  "stack": {
+   "line": "你的价值",
+   "why": "天平一端的分量",
+   "prompt": "A tall neat stack of old round coins seen from the side",
+   "gold": "the coin edges",
+   "cut": "lift"
+  }
+ }
+}

@@ -231,6 +231,7 @@ function review(t, M, prev, issues) {
       const inside = p.box[0] <= bx[0] && p.box[2] >= bx[2] && p.box[1] <= bx[1] && p.box[3] >= bx[3];
       if (inside && /clip|media|bv|news|vid|nw|stg/.test(p.id)) { designed('label on its own picture window'); continue; }
       const g = gapBox(p.box, bx);
+      if (/stg-art/.test(p.id) && x.serif && !x.cap && g > 2 && g < 36) add('warn', 'crowding', `${x.txt} ~ art ${p.id}`, `headline "${x.txt}" is only ${g.toFixed(0)} px from a generated subject (aim for >= 36)`);   // v2.9
       if (g <= 2 && !inside) add('block', 'occlusion', `${x.txt} ~ pic ${p.id}`, `text "${x.txt}" touches / is covered by a picture (${p.id})`);
       else if (g < CLEAR && !inside) add('warn', 'clearance', `${x.txt} ~ pic ${p.id}`, `text "${x.txt}" is ${g.toFixed(0)} px from a picture (${p.id})`);
     }
