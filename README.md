@@ -1,33 +1,37 @@
+<div align="center">
+
 # Claude Video 剪辑
 
-**让 Claude Code 把一条真人竖屏口播，自动剪成有质感的短视频。** 质量对标「小Lin说」：本人出镜为主，配真实视频素材、原文截图、信息卡片和图表，统一的频道外观，音乐铺底、人声清楚，最后用 [HyperFrames](https://hyperframes.heygen.com) 渲染成 1080×1920 的 MP4。
+**让 Claude Code 把一条真人竖屏口播，自动剪成有质感的短视频。**
+
+[![Claude Code Skill](https://img.shields.io/badge/Claude_Code-Skill-F0B44C)](https://claude.com/claude-code) [![HyperFrames](https://img.shields.io/badge/render-HyperFrames-555)](https://hyperframes.heygen.com) ![1080×1920](https://img.shields.io/badge/video-1080×1920-555) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-555)
+
+[安装](#安装) · [开始剪第一条](#开始剪第一条) · [完整流程](#完整流程) · [组件一览](#组件一览) · [质量门槛](#质量门槛) · [常见问题](#常见问题)
+
+</div>
+
+---
+
+质量对标「小Lin说」：本人出镜为主，配真实视频素材、原文截图、信息卡片和图表，统一的频道外观，音乐铺底、人声清楚，最后用 [HyperFrames](https://hyperframes.heygen.com) 渲染成 1080×1920 的 MP4。
 
 这个仓库是一个 **Claude Code Skill**（`talking-head-autoedit`）。装好以后，在 Claude Code 里说一句「帮我剪这个视频 /路径/原片.MOV」，Claude 会按这里写好的流程，从转录一直做到渲染、测量和交付说明。不需要读过任何之前的对话：所有规则、组件、检查和踩过的坑都在仓库里。
 
----
-
 ## 目录
 
-1. [它会做什么](#它会做什么)
-2. [适用范围](#适用范围)
-3. [安装](#安装)
-4. [开始剪第一条](#开始剪第一条)
-5. [完整流程](#完整流程)
-6. [频道外观](#频道外观)
-7. [版面](#版面)
-8. [组件一览](#组件一览)
-9. [spec.py：一条片子的剪辑方案](#specpy一条片子的剪辑方案)
-10. [素材与授权](#素材与授权)
-11. [质量门槛](#质量门槛)
-12. [常见问题](#常见问题)
-13. [目录结构](#目录结构)
-14. [在另一个 Claude 账号上复现](#在另一个-claude-账号上复现)
-15. [按自己的频道调整](#按自己的频道调整)
-16. [版本与致谢](#版本与致谢)
+- **概览**：[它会做什么](#它会做什么) · [适用范围](#适用范围)
+- **上手**：[安装](#安装) · [开始剪第一条](#开始剪第一条) · [完整流程](#完整流程)
+- **设计规格**：[频道外观](#频道外观) · [版面](#版面) · [组件一览](#组件一览) · [spec.py：一条片子的剪辑方案](#specpy一条片子的剪辑方案)
+- **素材与质量**：[素材与授权](#素材与授权) · [质量门槛](#质量门槛)
+- **参考**：[常见问题](#常见问题) · [目录结构](#目录结构)
+- **维护**：[在另一个 Claude 账号上复现](#在另一个-claude-账号上复现) · [按自己的频道调整](#按自己的频道调整) · [版本与致谢](#版本与致谢)
 
 ---
 
-## 它会做什么
+## 概览
+
+### 它会做什么
+
+**剪辑**
 
 | 环节 | 做法 |
 | --- | --- |
@@ -35,17 +39,27 @@
 | 粗剪 | 本地 mlx-whisper 词级转录；按静音表去停顿（不剪坏字），句尾保留一拍；整帧对齐，人声、画面、字幕不漂移；`trim_suggest.py` 列出重复、口头禅、重说的句子供你决定 |
 | 字幕 | 白色单行无衬线、柔和阴影；按词边界断行；错字、专名、口误逐条修正；屏幕上已显示的同一句话自动隐藏 |
 | 查证 | 口播里的每个事实和数字都 WebSearch 查证；查不到的不放大、不编 |
+
+**画面**
+
+| 环节 | 做法 |
+| --- | --- |
 | 版式 | 本人全屏 ↔ 圆形头像 + 素材 / 图解 ↔ 无人画面。**不上下分屏**；人脸跟踪保证头像里是完整的头；内容区和字幕线由头像位置自动算出，四个角留同样的空隙 |
 | 标题字 | 衬线展示体（和无衬线字幕一眼可分），按句子结构排版（一行带金线 / 小字铺垫 + 大字落点 / 两行夹细线 / 三行沿金色竖线），关键词说到时画手写下划线；每行保证阅读时间 |
 | 画面 | 2.5D 舞台场景（`stage.py`）：档案照抠图立在前景、名画挂进画框推进笔触、拍立得；人物和关系用轻细线粉笔画，动作就是文意（一个 → 几个 → 一大批落下；一小一大 → 拿起同一把枪 → 变成一样高）；镜头推拉带景深 |
 | 概念插图（可选） | 抽象概念、关系、隐喻用生成的孤立主体（MiniMax image-01，`art_assets.py`）：一条片子一种美术语言，先列清单一次批量生成（默认 8～15 张，≤ $0.15），人工检查、透明提取、拆层后才进片子，按文意运动。真实人物、事件、新闻、证据不用 |
 | 真实素材 | 只在"必要 / 优质 / 匹配"三问都答得上时用：可商用动态视频（Mixkit）、授权照片（Wikimedia Commons）、权威原文截图 + 荧光笔高亮；用了就包装，不生硬贴图 |
 | 留存与收藏 | 第 0 帧就有点明主题的钩子、画面在动、声音就位；讲到"几个"给路线图，讲到做法加方法标签；结尾一张结构化记忆卡（名称 = 动作 + 动作 + 升华 + 提问），最后一个字后停留几秒供截图 |
+
+**声音、自检与交付**
+
+| 环节 | 做法 |
+| --- | --- |
 | 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（按手机外放测量选曲、按结构换曲），说话时比人声低约 14 dB、停顿和关键处抬起；音效少量、落在动作上 |
 | 自检 | `pace.py`（节奏、开头 3 秒、素材重复）、HyperFrames 检查、逐卡截帧、阅读时间与字压图检查、排版自审（`layout_audit.cjs`，含动画过程）、50 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`；交付后按规则清理中间文件（列清单、两次确认） |
 
-## 适用范围
+### 适用范围
 
 - **素材**：自己拍的竖屏口播（DJI、手机都行），单条或多段；也能剪生活 Vlog（另一套打法）。横屏有人物的会按人脸裁成竖屏。
 - **电脑**：macOS + Apple 芯片（人脸跟踪用 Vision，转录用 mlx-whisper）。约 10 GB 空闲空间（模型、浏览器、渲染缓存）。
@@ -53,7 +67,11 @@
 - **账号**：HeyGen 账号（免费即可，用来检索配乐曲库）。不登录也能剪，只是没有配乐。
 - **不做**：封面、数字人；不用 AI 生成真实人物、真实事件、新闻或证据（AI 图只作可选的概念插图）。
 
-## 安装
+---
+
+## 上手
+
+### 安装
 
 **1. 把仓库放到 Claude Code 的 skills 目录**（文件夹名必须是 `talking-head-autoedit`）：
 
@@ -61,7 +79,8 @@
 git clone https://github.com/delu543/claude-video-edit.git ~/.claude/skills/talking-head-autoedit
 ```
 
-仓库目前是私有的；别人要用，需要先在 GitHub 上被加为协作者。
+> [!NOTE]
+> 仓库目前是私有的；别人要用，需要先在 GitHub 上被加为协作者。
 
 **2. 安装依赖**（可以重复运行，已经装好的会跳过）：
 
@@ -85,9 +104,10 @@ NODE_USE_ENV_PROXY=1 npx hyperframes auth login --device
 zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 ```
 
-看到 `All set.` 就可以了。某台电脑上的工具在特殊位置时，把路径写进 `~/.config/talking-head-autoedit/env.local.sh`（`export FFBIN=…`、`export ASR_PY=…`、`export WHISPER_MODEL=…`），不要改仓库里的 `env.sh`。
+> [!TIP]
+> 看到 `All set.` 就可以了。某台电脑上的工具在特殊位置时，把路径写进 `~/.config/talking-head-autoedit/env.local.sh`（`export FFBIN=…`、`export ASR_PY=…`、`export WHISPER_MODEL=…`），不要改仓库里的 `env.sh`。
 
-## 开始剪第一条
+### 开始剪第一条
 
 在任意文件夹打开 Claude Code，说：
 
@@ -103,9 +123,11 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 
 中途你随时可以看截图提意见；提过的要求请让 Claude 整理进 `references/requirements.md`，以后每条片子都会遵守。想自己预览或微调，可以 `npx hyperframes preview --background` 打开 Studio。
 
-## 完整流程
+### 完整流程
 
 详细步骤在 [`SKILL.md`](SKILL.md)（Claude 实际执行的就是它）。概览：
+
+**准备与查证**
 
 | 步 | 做什么 | 命令 / 文件 |
 | --- | --- | --- |
@@ -113,21 +135,40 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | 1 | 准备：代理、转录、去停顿、人声处理、人脸跟踪 | `scripts/prep.sh 原片 工程目录` |
 | 2 | 修字幕（不确定的截短片段重识别） | `scripts/asr.py`，写进 spec 的 `FIX` |
 | 3 | 查证事实和数字 | WebSearch，记进 `plan.md` |
+
+**结构、素材与方案**
+
+| 步 | 做什么 | 命令 / 文件 |
+| --- | --- | --- |
 | 4 | 内容地图与结构 | [`references/structure.md`](references/structure.md) |
 | 5 | 真实素材：视频、照片、原文截图 | `mixkit.py`、`commons.py`、`crop.cjs` + `news_ocr.py` |
 | 6 | 写剪辑方案 | `spec.py`（见下文） |
 | 6.5 | 概念插图（可选）：清单 → 一次批量生成 → 人工检查 → 透明提取 → 拆层 | `scripts/art_assets.py plan / gen / sheet / cut`，清单见 `templates/art_list_example.json` |
+
+**生成与自检**
+
+| 步 | 做什么 | 命令 / 文件 |
+| --- | --- | --- |
 | 7 | 节奏自检 | `scripts/pace.py` |
 | 8 | 生成工程（含字体打包、调色、配乐让位） | `scripts/make.sh 工程目录` → `npx hyperframes check` |
 | 9 | 排版自审（必过）：真实播放器里全片每 0.2 秒、每张卡入场 / 退出 / 舞台动作每 0.05 秒测量遮挡、裁切、列表对齐、字号、孤字、安全区、层级、动画中的重叠；严重 / 一般 / 设计性三类，连续采样合并成事件，附"首次严重事件 / 确认修复 / 未解决"三个数 | `npx hyperframes preview --background` → `node scripts/layout_audit.cjs`（改了规则先跑 `--selftest --at 秒`） |
 | 10 | 截帧自检（审美、构图、语义） | `scripts/snap.py cards` / `transitions` / `at 秒,秒` |
+
+**配乐、渲染与交付**
+
+| 步 | 做什么 | 命令 / 文件 |
+| --- | --- | --- |
 | 11 | 配乐：列候选、测量后选择，必要时主体曲 + 结尾曲拼接 | `scripts/bgm.mjs "情绪词"`、`scripts/bgm_join.py` |
 | 12 | 渲染前评分 | [`references/qa-rubric.md`](references/qa-rubric.md) |
 | 13 | 渲染 + 测量 | `npx hyperframes render -q delivery`，`scripts/deliver_check.sh` |
 | 14 | 交付说明 | `交付说明.md` |
 | 15 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `SKILL.md` 第 15 步 |
 
-## 频道外观
+---
+
+## 设计规格
+
+### 频道外观
 
 默认的 `editorial` 包，每条片子都一样（规格见 [`references/design-system.md`](references/design-system.md)，样式在 [`scripts/editorial.css`](scripts/editorial.css)）：
 
@@ -137,9 +178,10 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 - **插画**：轻细线粉笔画，金色只给主体；人物有比例（头、收腰躯干、分开的四肢），道具长在手上；不用厚重的剪影图标。
 - **验收顺序**：清晰度（主次、阅读时间、动作合文意）→ 丰富度（形式按内容选，不堆动效）→ 统一性。
 
-统一的是外观，不是每个画面都上效果：很多时候，干净的真人口播就是最好的画面。
+> [!TIP]
+> 统一的是外观，不是每个画面都上效果：很多时候，干净的真人口播就是最好的画面。
 
-## 版面
+### 版面
 
 竖屏 1080×1920。所有字、卡片、插画、头像都在安全区 x 150～930、y 300～1440 内，任何 App 的裁切只会裁到人物和背景。内容区和字幕线由头像位置自动计算（头像外圈留 70 px，字幕上方再留 70 px）：
 
@@ -153,9 +195,12 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 
 规则：本人每 8～15 秒回一次全屏；版式切换对齐到内容落下的那一刻；同版式的连续卡片用景深交接，长时间不变的画面自动加轻微镜头运动。
 
-## 组件一览
+### 组件一览
 
 在 `spec.py` 的 `CARDS` 里用 `kind=` 选择。完整字段见 [`references/spec-format.md`](references/spec-format.md)。
+
+<details>
+<summary><strong>展开全部组件</strong></summary>
 
 | kind | 是什么 | 适合 |
 | --- | --- | --- |
@@ -178,9 +223,14 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | `stage` | 2.5D 舞台：抠图、画框（印相 / 金框 / 拍立得 / 立体卡）、玻璃气泡、细线粉笔人物与批注、圆环、景深和镜头 | 一个值得做成画面的想法 |
 | `recap` | 结尾结构化记忆卡：小插画 + 名称 = 动作 + 动作 + 升华 + 提问，配合 `END_TAIL` 停留 | 有可迁移方法的片子的结尾 |
 
-## spec.py：一条片子的剪辑方案
+</details>
+
+### spec.py：一条片子的剪辑方案
 
 所有时间都写**原片秒数**（`src/segs.tsv` 第 2 列），生成器自动换算到剪后的时间轴。最小示例：
+
+<details>
+<summary><strong>最小示例</strong></summary>
 
 ```python
 STYLE = dict(preset="explainer", captions="clean", sfx="music-led", package="editorial")
@@ -205,9 +255,15 @@ CARDS = [
 ]
 ```
 
+</details>
+
 `[金色强调]`、`{红色强调}` 是富文本标记。每种组件的完整写法见 [`templates/spec_example.py`](templates/spec_example.py)（虚构示例）；结尾记忆锚点场景见 [`templates/scene_ending_callback.py`](templates/scene_ending_callback.py)；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
 
-## 素材与授权
+---
+
+## 素材与质量
+
+### 素材与授权
 
 | 类型 | 来源 | 规则 |
 | --- | --- | --- |
@@ -218,9 +274,10 @@ CARDS = [
 | 音效 | HyperFrames 自带库、HeyGen 音效库、Freesound CC0（`sfx_pack.mjs`） | 只收可商用授权 |
 | 字体 | Noto Sans SC / Noto Serif SC | SIL Open Font License；只打包用到的字 |
 
-不伪造证据：不用 AI 生成"新闻"或"现场"画面，明星照片等版权图不单独使用；数字都查证，查不到只写方向。
+> [!IMPORTANT]
+> 不伪造证据：不用 AI 生成"新闻"或"现场"画面，明星照片等版权图不单独使用；数字都查证，查不到只写方向。
 
-## 质量门槛
+### 质量门槛
 
 渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：先看清晰度、再看丰富度、最后看统一性；50 条必过项全部通过（排版自审没有严重事件）、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
@@ -233,7 +290,11 @@ CARDS = [
 - 头像里是完整的头；人物、肖像、实物主体完整、构图正确。
 - 配乐在手机外放上说话时比人声低 12～15 dB；渲染后响度 −16～−14 LUFS，峰值 ≤ −1 dB。只说"已测量""已抽帧检查"，不说"已试听"。
 
-## 常见问题
+---
+
+## 参考
+
+### 常见问题
 
 | 现象 | 原因与处理 |
 | --- | --- |
@@ -248,7 +309,10 @@ CARDS = [
 
 更多在 [`references/pitfalls.md`](references/pitfalls.md)。
 
-## 目录结构
+### 目录结构
+
+<details>
+<summary><strong>展开目录树</strong></summary>
 
 ```
 SKILL.md                    Claude 执行的流程（一页总纲、文档地图、步骤、默认值）
@@ -283,7 +347,13 @@ assets/sfx/                 两条 CC0 音效
 local/                      （不进仓库）本机的原话记录、真实片子示例、截图
 ```
 
-## 在另一个 Claude 账号上复现
+</details>
+
+---
+
+## 维护
+
+### 在另一个 Claude 账号上复现
 
 这个仓库就是全部：代码、样式、规则（`references/`）、流程（`SKILL.md`）、模板都在里面。换一台 Mac、换一个 Claude 账号，按下面做就能得到同样的效果：
 
@@ -299,11 +369,13 @@ local/                      （不进仓库）本机的原话记录、真实片�
 - 第一次使用时自动下载的缓存：字体、图标集（`npm pack @iconify-json/*`，按需）、Whisper 模型、每条片子的素材和配乐。
 - Claude 账号自己的全局指令（`~/.claude/CLAUDE.md`）不影响剪辑效果；剪辑需要遵守的要求都写在仓库里。
 
-**维护规则**：每次改进都同步更新整个仓库——脚本、样式、`SKILL.md`、`references/`、模板、`setup.sh`、本 README——然后推送，保证别人照着仓库就能达到当前效果。
+> [!NOTE]
+> 概念插图是可选功能，需要 MiniMax API Key：放在环境变量 `MINIMAX_API_KEY`，或写进 `MINIMAX_ENV_FILE` 指向的文件（默认 `~/.config/minimax/api_key.env`）。没有 Key 时其余流程不受影响。付费调用，默认每条片子 8～15 张、不超过 $0.15。
 
+> [!IMPORTANT]
+> **维护规则**：每次改进都同步更新整个仓库——脚本、样式、`SKILL.md`、`references/`、模板、`setup.sh`、本 README——然后推送，保证别人照着仓库就能达到当前效果。
 
-概念插图是可选功能，需要 MiniMax API Key：放在环境变量 `MINIMAX_API_KEY`，或写进 `MINIMAX_ENV_FILE` 指向的文件（默认 `~/.config/minimax/api_key.env`）。没有 Key 时其余流程不受影响。付费调用，默认每条片子 8～15 张、不超过 $0.15。
-## 按自己的频道调整
+### 按自己的频道调整
 
 - **换频道外观**（所有片子）：改 `scripts/editorial.css` 和 `references/design-system.md`。上半部分只作用于根页面（底色、头像圈），`/* ==== CARDS:` 以下作用于卡片和素材窗口。
 - **某一条片子的微调**：写在工程里的 `styles/look.css`（默认留空）。
@@ -312,7 +384,7 @@ local/                      （不进仓库）本机的原话记录、真实片�
 - **换对标对象**：用 `scripts/benchmark/` 重新实测，更新 `benchmark-xiaolin.md`。
 - **记下新要求**：整理成通用规则写进 `references/requirements.md`，违反过的加进 `qa-rubric.md` 必过项，踩过的坑写进 `pitfalls.md`；原话和某条片子的具体经过放本机 `local/`，不进仓库。旧外观需要原样重出时，spec 写 `package="hud"`。
 
-## 版本与致谢
+### 版本与致谢
 
 - 修改历史见仓库的提交记录。新的要求整理成规则写进 `references/requirements.md`；原话和具体经过只留在本机的 `local/`。
 - 手绘线条：[rough.js](https://roughjs.com)（MIT，`scripts/vendor/`，构建时生成、固定种子）。图标（可选）：[game-icons.net](https://game-icons.net)（CC BY 3.0）、Material Symbols（Apache-2.0），按需下载、不进仓库。
