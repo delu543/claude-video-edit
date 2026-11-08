@@ -98,3 +98,14 @@
 - Tweening `letterSpacing` snaps to whole pixels (lint error); reveal with transform (scaleX / y) instead.
 - A portrait in a round bubble with a guessed `pos` cut the head off; check the subject is whole and centred in the still, every time.
 - Crude stick figures (box bodies) read as amateur, but heavy filled icon silhouettes were worse: dated and stuck-on next to the round portrait. People are drawn with chalk.figure (light line, proper proportions); props belong to the hand; check every scene's stills against the line art bar before moving on.
+
+
+## v2.8.1 排版自审的坑（2026-11-07）
+
+- 中文字体的字形框（Range rect）包含整个上下伸部，约 1.3 em：直接拿来比上下两行，会把正常行距判成"重叠"。按 em 取墨迹框（中心 ±0.45 em）。
+- 舞台文字层在屏幕空间、舞台镜头不缩放它：给舞台加 `cam` 推近，标签会和它标注的画离开位置。舞台里需要动的是画，标签所在的图层就不要 `moves`（或者不加标签）。
+- 粉笔人物 `drop` 的下落高度会穿过上方标题：`fall` 不要超过人物脚到标题底的距离。
+- 两段文字在同一位置交替（`out` 一个、再出一个）要错开 ≥ 0.4 秒，否则淡入淡出时叠在一起。
+- 头像圆是真人层上的 `clip-path: inset(... round ...)`，不是 overflow；量可见区域要读 clip-path。
+- 播放器 `renderSeek` 返回后，场景标记还会再换一次；量 DOM 之前要等它连续几帧不变。
+- 剪掉口误时切点落在一个字的中间：字幕按字 40% 以上被剪就当作剪掉；一两个字的字幕碎片并进相邻一组。

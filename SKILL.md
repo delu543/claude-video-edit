@@ -11,7 +11,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 标准：高端、自然、稳重说理；真人口播为主体，画面辅助理解；频道外观统一但手法按内容变化；定制来自真实素材。完整的当前规则见 [requirements.md](references/requirements.md)。
 
-0. **频道外观统一（editorial 包，默认）**：近黑底 + 柔光、毛玻璃卡片、明亮金属感标题、唯一强调色金色、细线代替霓虹；左上主题标签 + 倒计时。不用 HUD、REC、取景框、故障条、扫描线、激光条。统一的是外观，不是每个画面都上效果：很多时候干净的真人口播就是最好的画面。
+0. **频道外观统一（editorial 包，默认）**：近黑底 + 柔光、毛玻璃卡片、明亮金属感标题、唯一强调色金色、细线代替霓虹；衬线标题 + 无衬线字幕；没有左上主题标签和倒计时（v2.7.1）。不用 HUD、REC、取景框、故障条、扫描线、激光条。统一的是外观，不是每个画面都上效果：很多时候干净的真人口播就是最好的画面。
 
 1. **三种画面状态**：本人全屏（FULL）、全屏图解 + 圆形头像（AVATAR / 四角）、无人画面（GFX）。**不上下分屏**。
 2. **头像里要有完整的头部和头发**。
@@ -23,8 +23,9 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 8. **字幕干净**：白色单行、柔和阴影，忠于原话。
 9. **画质底线**：没有明亮的放大模糊铺底；竖屏和横屏同一标准。
 10. **留存与收藏（v2.8）**：第 0 帧就有一个焦点的钩子并点明主题、画面在动、声音就位；讲到"几个"给路线图，讲到做法加方法标签；有可迁移的方法时，结尾用结构化记忆卡（按内容选形式），停留够读、最后静止。都按内容选，不固化。
-11. **验收顺序（v2.7）**：清晰度（阅读时间、主次、动态语义准确）→ 丰富度（形式按内容选，不堆动效）→ 统一性（克制、自然、高级）；每个素材回答"必要 / 优质 / 匹配"。
-12. **自己当监工**：渲染前按评分表自检，必过项全过、≥ 85 分才渲染。
+11. **排版自审（v2.8.1）**：列表编号同列、空隙一致，行与行不拥挤；可测量的排版问题由 `layout_audit.cjs` 全片（含动画过程）一次查全，不靠用户逐个指出。
+12. **验收顺序（v2.7）**：清晰度（阅读时间、主次、动态语义准确）→ 丰富度（形式按内容选，不堆动效）→ 统一性（克制、自然、高级）；每个素材回答"必要 / 优质 / 匹配"。
+13. **自己当监工**：渲染前按评分表自检，必过项全过、≥ 85 分才渲染。
 
 ## 文档地图
 
@@ -42,6 +43,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 | [qa-rubric.md](references/qa-rubric.md) | 必过项、100 分评分表、截帧清单、交付说明模板 | 渲染前、交付时 |
 | [pitfalls.md](references/pitfalls.md) | 截帧自检清单、已知坑 | 生成和截帧时 |
 | `scripts/stage.py` | v2.7 舞台场景：抠图、画框、气泡、圆环、细线粉笔人物与批注、景深与镜头 | 写 stage 卡时 |
+| `scripts/layout_audit.cjs` | v2.8.1 排版自审：真实播放器里测量遮挡、对齐、字号、孤字、安全区、层级、动画中的重叠 | 渲染前（第 9 步） |
 | `scripts/trim_suggest.py` | 列出重复、口头禅、重说的句子供用户决定删不删（不改任何东西） | 第 2 步通读转录时 |
 | [recipes/explainer.md](references/recipes/explainer.md) / [recipes/vlog.md](references/recipes/vlog.md) | 两种打法 | 第 0 步之后 |
 
@@ -63,7 +65,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 工作目录：在用户指定的位置建一个项目文件夹，下文记作 `$P`。源素材在 SD 卡上，不要移动或删除原片（卡随时可能被拔出，`prep.sh` 生成的代理文件要保留好）。
 
-0. **判断素材类型，选打法**：`python3 -I $SKILL/scripts/classify.py <文件或文件夹>`。
+0. **判断素材类型，选打法**：`source $SKILL/scripts/env.sh` 后 `python3 -I $SKILL/scripts/classify.py <文件或文件夹>`（不先 source 会找不到 ffprobe）。
    - `talking_head` → 打法 A（[recipes/explainer.md](references/recipes/explainer.md)）。
    - `vlog` / `broll` → 打法 B（[recipes/vlog.md](references/recipes/vlog.md)）。
    - `mixed` → 打法 A，外景段落借用打法 B。
@@ -91,22 +93,24 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 8. **生成**：`zsh $SKILL/scripts/make.sh $P`（生成工程、打包字体、调色、给配乐做人声让位），然后在 `source env.sh` 之后 `npx hyperframes check --json`，error 必须清零（没 source 时 ffprobe 不在 PATH 上，会报一堆假的音频错误）。再跑一次 `npx hyperframes check --at $(cat check_at.txt)`：在每张卡落定的时刻查对比度和遮挡（金底金字这类问题默认采样抓不到）。
 
-9. **截帧自检**（含平台安全区：`"$FT_PY" -I $SKILL/scripts/safe_preview.py <截帧…> --out 安全区.jpg`，把 App 的遮挡区画在截帧上）：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](references/qa-rubric.md) 第 C 节和 [pitfalls.md](references/pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
+9. **排版自审**（v2.8.1，必过）：`npx hyperframes preview --background` 后在 `$P` 里跑 `node $SKILL/scripts/layout_audit.cjs`（source env.sh 之后）：全片每 0.2 秒、每张卡入场 / 退出 / 舞台动作时段每 0.05 秒，测量文字遮挡与裁切、列表对齐、字号与孤字、安全区、层级、动画中的重叠和跳动。严重项（`!!`）清零才往下走，一般项（`..`）逐条复核并在 plan.md 写下判断，设计性重叠由组件语义识别、只计数。同一问题的连续采样合并成一个事件（首次时间、持续、涉及元素）；报告附三个数（首次严重事件 / 确认修复 / 未解决，见 `audit_ledger.json`）。改了样式或 spec 就重跑；改了审计规则先跑 `--selftest --at <秒>`，植入的问题必须全部被抓到。
 
-10. **配乐**（[audio.md](references/audio.md) 第 3 节）：
+10. **截帧自检**（含平台安全区：`"$FT_PY" -I $SKILL/scripts/safe_preview.py <截帧…> --out 安全区.jpg`，把 App 的遮挡区画在截帧上）：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](references/qa-rubric.md) 第 C 节和 [pitfalls.md](references/pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
+
+11. **配乐**（[audio.md](references/audio.md) 第 3 节）：
     - `source $SKILL/scripts/env.sh` 后 `npx hyperframes auth status`。未登录时，后台运行 `npx hyperframes auth login --device`，在内置浏览器打开 `https://app.heygen.com/oauth/device`，把命令打印的设备码告诉用户，由用户自己登录并批准；命令退出后再 `auth status` 确认。
     - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选；按 [audio.md](references/audio.md) 的"选曲方法"下载几首，`music_probe.py` 量手机频段、单声道兼容性、起伏后再选；`bgm_join.py` 按段落拼（在标题卡 `cut`、在故事开头 `dip`），`bgm_mix.py` 整形、随人声让位、按手机外放定电平，写出 `hf/assets/bgm/bed.m4a`。
     - `node $SKILL/scripts/sfx_pack.mjs`：把音效换成柔和的一套（只进项目，不进仓库）。
     - 重新 `make.sh` 后跑 `"$FT_PY" -I $SKILL/scripts/mix_preview.py`：量配乐/人声差、单声道兼容性、音效电平，并生成 `audition/` 试听包。**渲染前把试听包发给用户**，请他用自己的手机外放听（数字不能代替耳朵）。
     - 用户不要配乐就照做，并在交付里写明。不擅自用本地模型生成配乐。
 
-11. **渲染前评分**：按 [qa-rubric.md](references/qa-rubric.md) 打分，必过项全过、总分 ≥ 85 才渲染；分数和扣分项写进 plan.md。
+12. **渲染前评分**：按 [qa-rubric.md](references/qa-rubric.md) 打分，必过项全过、总分 ≥ 85 才渲染；分数和扣分项写进 plan.md。
 
-12. **渲染**：先 `npx hyperframes preview --background`，告诉用户可以在 Studio 里继续改；再 `npm run render -- -q delivery -o renders/<标题>_v<N>.mp4`（用工程锁定的 CLI 版本；5～6 分钟约 22 分钟，放后台跑）。渲染前先列出全部字幕组，确认没有把词拆成两行（见 pitfalls.md）。渲染输出 `<标题>_v<N>_raw.mp4`，再 `zsh $SKILL/scripts/finish_audio.sh <raw> <标题>_v<N>.mp4`：两遍 loudnorm 线性增益到 −14.5 LUFS、真峰值 −1.5 dB（视频流复制，不重渲染），它会接着跑 `deliver_check.sh`；打开 8 帧拼图看一遍。
+13. **渲染**：先 `npx hyperframes preview --background`，告诉用户可以在 Studio 里继续改；再 `npm run render -- -q delivery -o renders/<标题>_v<N>.mp4`（用工程锁定的 CLI 版本；5～6 分钟约 22 分钟，放后台跑）。渲染前先列出全部字幕组，确认没有把词拆成两行（见 pitfalls.md）。渲染输出 `<标题>_v<N>_raw.mp4`，再 `zsh $SKILL/scripts/finish_audio.sh <raw> <标题>_v<N>.mp4`：两遍 loudnorm 线性增益到 −14.5 LUFS、真峰值 −1.5 dB（视频流复制，不重渲染），它会接着跑 `deliver_check.sh`；打开 8 帧拼图看一遍。
 
-13. **交付**：按 [qa-rubric.md](references/qa-rubric.md) 第 D 节写 `交付说明.md`，连同成片发给用户。只说"已测量""已抽帧检查"，不说"已试听""已上线"。
+14. **交付**：按 [qa-rubric.md](references/qa-rubric.md) 第 D 节写 `交付说明.md`，连同成片发给用户。只说"已测量""已抽帧检查"，不说"已试听""已上线"。
 
-14. **清理（v2.7，剪辑质量优先）**：项目不能越剪越大。
+15. **清理（v2.7，剪辑质量优先）**：项目不能越剪越大。
     - 每个版本成片并检查通过后，列出这一版的纯中间文件，请用户确认后清掉：响度处理前的渲染、`hf/assets/talk.mp4` 生成后的 `src/talk_raw.mov`、`src/music/_mix/`、`_stem_*.wav`、`mix_preview.wav`、`_cand/` 预览图。
     - "已下载"和"可以归档"分开确认：用户只说已下载，只做上面的轻度清理（之后可能还要改字幕、音乐、画面或导出别的平台版本）。用户确认**成片已下载、验收通过、并明确表示项目可以归档**这三件事后，才提出深度清理：项目缩减为成片 + `交付说明.md` + `spec.py` / `scenes.py` / `plan.md`；旧版本、代理文件、素材、截帧、`node_modules` 列为候选。
     - 深度清理会牺牲可复现性。提议前先查原片还能不能重新拿到（SD 卡或用户给的原路径是否还在）。拿不到时，至少保留一份原片的独立备份（`src/main.mp4` + `src/audio48k.wav`），或在请求确认前写明哪些能力会永久失去：重剪、改字幕或配乐、重新渲染、导出其他平台版本。原片还在时，也说明重剪要付出的代价（重新准备、转录、重新取素材和配乐）。
@@ -120,7 +124,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 - 竖屏 1080×1920、30fps；全程字幕（`captions="clean"`）；`sfx="music-led"`；强调色：editorial 包是金色 `#F0B44C`（hud 包是 lime `#D4FF3A`），一般不按题材换。
 - 开场 0～6 秒本人全屏抛钩子；第一次点题时一张标题卡（GFX）。
-- 新闻截图、竖柱用 PIP_BL 或 PIP_TR；图解用 AVATAR；中等卡片用 PIP_TL / PIP_TR；PIP_BR 少用（会被抖音点赞栏挡住）。主题标签只和右上头像同时出现（AVATAR、PIP_TL 时自动隐藏）。
+- 新闻截图、竖柱用 PIP_BL 或 PIP_TR；图解用 AVATAR；中等卡片用 PIP_TL / PIP_TR；PIP_BR 少用（会被抖音点赞栏挡住）。
 - 版式切换放在卡片落下前 0.1～0.3 秒：不要先切过去再空等卡片（列表卡会自动在第一行出现前 0.35 秒落下）。
 - spec 里写 `SPLIT` 会被自动当成 `PIP_BL`。
 - 配乐淡入 1.2 秒；淡出从最后一个字前 0.5 秒开始（build.py 自动算）。

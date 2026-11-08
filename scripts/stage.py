@@ -56,6 +56,88 @@ def cutout(A, name, k=0):
     (im.crop(bb) if bb else im).save(out)
     return out
 
+def _path_points(d):
+    """absolute points of an SVG path (M L T Q C S A H V; arcs give their end points). Relative commands are
+    skipped, so they never raise a false alarm."""
+    import re as _re
+    toks = _re.findall(r"[A-Za-z]|-?\d+(?:\.\d+)?", d)
+    pts, cmd, i, cur = [], None, 0, (0.0, 0.0)
+    need = {"M": 2, "L": 2, "T": 2, "Q": 4, "C": 6, "S": 4, "A": 7, "H": 1, "V": 1, "Z": 0}
+    while i < len(toks):
+        if toks[i].isalpha():
+            cmd = toks[i]; i += 1
+            if cmd in "Zz": continue
+        if cmd is None or cmd.upper() not in need or need[cmd.upper()] == 0: i += 1; continue
+        n = need[cmd.upper()]
+        v = [float(x) for x in toks[i:i + n] if not x.isalpha()]
+        if len(v) < n: break
+        i += n
+        if cmd.islower(): continue
+        if cmd == "H": cur = (v[0], cur[1]); pts.append(cur)
+        elif cmd == "V": cur = (cur[0], v[0]); pts.append(cur)
+        elif cmd == "A": cur = (v[5], v[6]); pts.append(cur)
+        else:
+            for j in range(0, n, 2): pts.append((v[j], v[j + 1]))
+            cur = pts[-1]
+    return pts
+
+def _seg_hits(a, b, R):
+    """does segment a-b pass through rectangle R = (x0, y0, x1, y1)? (Liang-Barsky clip)"""
+    (x1, y1), (x2, y2) = a, b
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x1 - R[0]), (dx, R[2] - x1), (-dy, y1 - R[1]), (dy, R[3] - y1)):
+        if p == 0:
+            if q < 0: return False
+        else:
+            r = q / p
+            if p < 0: t0 = max(t0, r)
+            else: t1 = min(t1, r)
+            if t0 > t1: return False
+    return True
+
+FIG_H = {"adult": 178, "child": 118, "strong": 196}
+
+def chalk_boxes(l):
+    """v2.8.1: one box (x0, y0, x1, y1) per drawn chalk op, so the text check can see drawings.
+    Before, chalk layers were skipped (their svg covers the whole frame), and text drawn over a figure or an
+    arrow went unreported -- the very fault the user pointed at ("下面红色的字和图画重在一起了")."""
+    import re as _re
+    out = []
+    for op in l.get("chalk", []):
+        o = op[-1] if isinstance(op[-1], dict) else {}
+        op = op[:-1] if o else op
+        k = op[0]
+        try:
+            if k == "figure":
+                x, y, s_ = op[1:4]; kind = o.get("kind", "adult"); hh = FIG_H.get(kind, 178) * s_
+                hw = (60 if kind == "strong" else 34) * s_ + (40 * s_ if "gun_t" in o else 0)
+                out.append((x - hw, y - hh - 16 * s_, x + hw, y + 4))
+            elif k in ("person", "warrior"):
+                x, y, s_ = op[1:4]; out.append((x - 60 * s_, y - (440 if k == "warrior" else 180) * s_, x + 150 * s_, y + 4))
+            elif k in ("line", "arrow"):   # the stroke itself (+ the arrow head), not the box around it
+                x1, y1, x2, y2 = op[1:5]; out.append(("seg", [(x1, y1), (x2, y2)], 14))
+            elif k == "circle":   # an outline: text fully inside it (a label in a pie) does not touch the stroke
+                x, y, r = op[1:4]; out.append(("ring", x, y, r))
+            elif k == "under":
+                x1, x2, y = op[1:4]; out.append((x1, y - 8, x2, y + 10))
+            elif k == "cross":
+                x, y, s_ = op[1:4]; out.append((x - s_, y - s_, x + s_, y + s_))
+            elif k == "dbl":
+                x, y1, y2 = op[1:4]; out.append((x - 24, min(y1, y2), x + 24, max(y1, y2)))
+            elif k == "path":   # an outline: a label inside a frame or beside a zigzag is fine, a stroke through it is not
+                pts = _path_points(op[1])
+                if "Z" in op[1] or "z" in op[1]: pts = pts + pts[:1]
+                if len(pts) > 1: out.append(("seg", pts, 6))
+            elif k == "text":
+                x, y, t_ = op[1:4]; sz = op[4] if len(op) > 4 else 34; w_ = len(str(t_)) * sz * .9
+                out.append((x - w_ / 2, y - sz * .8, x + w_ / 2, y + sz * .3))
+            elif k == "gun":
+                x, y, s_ = op[1:4]; out.append((x - 64 * s_, y, x + 64 * s_, y + 36 * s_))
+        except (TypeError, ValueError):
+            pass
+    return out
+
 def build(c, cd, A):
     m, r2, esc = A.m, A.r2, A.esc
     a, b = m(cd["t0"]), m(cd["t1"])
@@ -154,7 +236,7 @@ def build(c, cd, A):
                 A.sfx(m(l["fill_t"]), "pop", 0.2)
         elif "text" in l:
             st = l.get("style", "title")
-            size = l.get("size", {"title": 76, "metal": 92, "tag": 34, "label": 26, "note": 40}[st])
+            size = l.get("size", {"title": 76, "metal": 92, "tag": 34, "label": 30, "note": 40}[st])
             w = l.get("w", 780)
             body = A.rich_kw(c, l["text"], l["t"]) if st in ("title", "note") else A.rich(l["text"])
             if st in ("title", "metal"):
@@ -262,8 +344,39 @@ def build(c, cd, A):
         if "text" not in l: continue
         tx, ty, tw, th, _ = geo[l["id"]]
         tb = (tx - tw / 2, ty - th / 2, tw, th)
+        gone = {oid: t for t, oid in cd.get("out", [])}
         for o in layers:
-            if o is l or "text" in o or "chalk" in o or o.get("behind_text"): continue
+            if o is l or "text" in o or o.get("behind_text"): continue
+            if o["id"] in gone and gone[o["id"]] <= l.get("t", cd["t0"]) + 0.3: continue   # already leaving when the text lands
+            if l["id"] in gone and gone[l["id"]] <= o.get("t", cd["t0"]): continue          # the text leaves before it arrives
+            if "chalk" in o:   # v2.8.1: drawings count too (one box per stroke group)
+                oz = geo[o["id"]][4]
+                for bx_ in chalk_boxes(o):
+                    if bx_[0] == "seg":   # polyline: hit when any stroke segment passes through the text box
+                        _, pts_, pad_ = bx_
+                        PP = [proj(px, py, oz, 0, 0)[:2] for px, py in pts_]
+                        R_ = (tb[0] + 8 - pad_, tb[1] + 8 - pad_, tb[0] + tb[2] - 8 + pad_, tb[1] + tb[3] - 8 + pad_)
+                        hit = any(_seg_hits(PP[i], PP[i + 1], R_) for i in range(len(PP) - 1))
+                        xs_, ys_ = [p[0] for p in pts_], [p[1] for p in pts_]
+                        x0, y0, x1, y1 = min(xs_), min(ys_), max(xs_), max(ys_)
+                    elif bx_[0] == "ring":   # outline only: overlap when the text box crosses the circle's stroke
+                        _, cx_, cy_, r_ = bx_
+                        bx, by, bw, bh = proj(cx_, cy_, oz, 2 * r_, 2 * r_); R = bw / 2; ccx, ccy = bx + R, by + R
+                        x0_, y0_, x1_, y1_ = tb[0] + 8, tb[1] + 8, tb[0] + tb[2] - 8, tb[1] + tb[3] - 8
+                        far = max(((xx - ccx) ** 2 + (yy - ccy) ** 2) ** .5 for xx in (x0_, x1_) for yy in (y0_, y1_))
+                        nx, ny = min(max(ccx, x0_), x1_), min(max(ccy, y0_), y1_)
+                        near = ((nx - ccx) ** 2 + (ny - ccy) ** 2) ** .5
+                        hit = near < R + 4 and far > R - 4
+                        x0, y0, x1, y1 = cx_ - r_, cy_ - r_, cx_ + r_, cy_ + r_
+                    else:
+                        x0, y0, x1, y1 = bx_
+                        bx, by, bw, bh = proj((x0 + x1) / 2, (y0 + y1) / 2, oz, x1 - x0, y1 - y0)
+                        hit = bx < tb[0] + tb[2] - 8 and tb[0] + 8 < bx + bw and by < tb[1] + tb[3] - 8 and tb[1] + 8 < by + bh
+                    if hit:
+                        print(f"!! stage @{cd['t0']}: text '{l['text']}' overlaps a drawing in '{o['id']}' "
+                              f"({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) -- move one of them")
+                        break
+                continue
             ox, oy, ow, oh, oz = geo[o["id"]]
             if not oh: continue
             bx, by, bw, bh = proj(ox, oy, oz, ow, oh)
@@ -415,8 +528,13 @@ def _chalk(A, c, el, l, geo, L):
             c.js.append(f"tl.to('#{g}',{{opacity:.28,duration:.8,ease:'power1.in'}},{r2_(tk + 1.1)});")
         else:
             draw(c.js, f"#{g}", tk, o.get("dur", .7 if kind in ("ring", "circle") else (.9 if kind == "person" else .5)))
-        if snd and os.path.exists(os.path.join(A.HF, "assets", "sfx", snd + ".mp3")):
-            A.sfx(A.m(l["t"]) + (tk - t0), snd, 0.6 if snd == "chalk" else 0.8)
+        # v2.8.1 (audio.md: 1-2 drawing sounds per illustration): one sound per layer at most, and never two drawing
+        # sounds within 0.8 s anywhere -- every stroke clicking made 27 effects a minute
+        ts_ = A.m(l["t"]) + (tk - t0)
+        if snd and not getattr(c, "_snd_layer", {}).get(el) and ts_ - getattr(c, "_snd_last", -9) >= 0.8 \
+                and os.path.exists(os.path.join(A.HF, "assets", "sfx", snd + ".mp3")):
+            A.sfx(ts_, snd, 0.6 if snd == "chalk" else 0.8)
+            c._snd_layer = dict(getattr(c, "_snd_layer", {}), **{el: True}); c._snd_last = ts_
     if "grow" in l:   # the drawing spreads out from a point (ripple), in sync with the words
         ox, oy = l.get("origin", (540, 960))
         c.js.append(f"tl.fromTo('#{el}',{{scale:{l.get('from', .35)},transformOrigin:'{ox}px {oy}px'}},{{scale:1,duration:{l.get('grow_dur', 1.1)},ease:'power3.out'}},{L(l['grow'])});")
@@ -451,17 +569,17 @@ def build_recap(c, cd, A):
         el = f"{rid}-art"
         art_svg = _chalk(A, c, el, dict(chalk=cd["art"], t=cd.get("art_t", cd["t0"]), gold=True), {}, L)
         rows.append(f'<div class="rc-art" style="height:{cd.get("art_h", 170)}px"></div>')
+    lst = []   # v2.8.1: the items are ONE block centred as a whole; inside it every marker sits in one column
     for k, it in enumerate(cd["items"]):
         iid = f"{rid}-i{k}"
         parts = it["parts"]
         # one action per line ("= …" then "+ …"): larger type, scannable, nothing squeezed onto one long line
-        fs = max(32, min(44, int((W - 120) / max(1.0, max(A.glyph_w(p) for _, p in parts) + 1.4))))
+        fs = max(32, min(38, int((W - 200) / max(1.0, max(A.glyph_w(p) for _, p in parts) + 1.4))))
         ph = "".join(f'<div class="rc-pl"><em id="{iid}-{"eq" if j == 0 else "pl" + str(j)}" class="rc-op">{"=" if j == 0 else "+"}</em>'
                      f'<span id="{iid}-p{j}" class="rc-pt">{A.rich(p)}</span></div>' for j, (_, p) in enumerate(parts))
-        rows.append(f'<div id="{iid}" class="rc-it">'
+        lst.append(f'<div id="{iid}" class="rc-it">'
                     f'<div class="rc-h"><span class="rc-i">{esc(it.get("key", "abcd"[k]))}</span><b class="rc-n">{A.rich_chars(it["name"])}</b></div>'
                     f'<div class="rc-p" style="font-size:{fs}px">{ph}</div></div>')
-        if k < len(cd["items"]) - 1: rows.append(f'<i id="{rid}-d{k}" class="rc-div"></i>')
         ti = L(it["t"])
         js.append(f"tl.fromTo('#{iid} .rc-i',{{opacity:0,scale:.6}},{{opacity:1,scale:1,duration:.45,ease:'back.out(2)'}},{ti});")
         js.append(f"tl.fromTo('#{iid} .rc-n .c',{{opacity:0,y:18,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.55,ease:'power2.out',stagger:.04}},{ti});")
@@ -470,9 +588,8 @@ def build_recap(c, cd, A):
         for j, (tp, _) in enumerate(parts):
             if j: js.append(f"tl.fromTo('#{iid}-pl{j}',{{opacity:0,scale:.4}},{{opacity:1,scale:1,duration:.3,ease:'back.out(2.5)'}},{r2(L(tp) - .1)});")
             js.append(f"tl.fromTo('#{iid}-p{j}',{{opacity:0,x:16,filter:'blur(6px)'}},{{opacity:1,x:0,filter:'blur(0px)',duration:.5,ease:'power2.out'}},{L(tp)});")
-        if k < len(cd["items"]) - 1:
-            js.append(f"tl.fromTo('#{rid}-d{k}',{{scaleX:0}},{{scaleX:1,duration:.6,ease:'power2.inOut'}},{r2(ti + .3)});")
         A.screen_text(m(it["t"]), b, it["name"] + "".join(p for _, p in parts))
+    rows.append('<div class="rc-list">' + "".join(lst) + '</div>')
     if cd.get("lines"):
         ls = []
         for j, (tl_, s_) in enumerate(cd["lines"]):

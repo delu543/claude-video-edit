@@ -41,7 +41,7 @@
 | 真实素材 | 只在"必要 / 优质 / 匹配"三问都答得上时用：可商用动态视频（Mixkit）、授权照片（Wikimedia Commons）、权威原文截图 + 荧光笔高亮；用了就包装，不生硬贴图 |
 | 留存与收藏 | 第 0 帧就有点明主题的钩子、画面在动、声音就位；讲到"几个"给路线图，讲到做法加方法标签；结尾一张结构化记忆卡（名称 = 动作 + 动作 + 升华 + 提问），最后一个字后停留几秒供截图 |
 | 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（按手机外放测量选曲、按结构换曲），说话时比人声低约 14 dB、停顿和关键处抬起；音效少量、落在动作上 |
-| 自检 | `pace.py`（节奏、开头 3 秒、素材重复）、HyperFrames 检查、逐卡截帧、阅读时间与字压图检查、41 条必过项、渲染后测响度 |
+| 自检 | `pace.py`（节奏、开头 3 秒、素材重复）、HyperFrames 检查、逐卡截帧、阅读时间与字压图检查、排版自审（`layout_audit.cjs`，含动画过程）、45 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`；交付后按规则清理中间文件（列清单、两次确认） |
 
 ## 适用范围
@@ -117,12 +117,13 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | 6 | 写剪辑方案 | `spec.py`（见下文） |
 | 7 | 节奏自检 | `scripts/pace.py` |
 | 8 | 生成工程（含字体打包、调色、配乐让位） | `scripts/make.sh 工程目录` → `npx hyperframes check` |
-| 9 | 截帧自检 | `scripts/snap.py cards` / `transitions` / `at 秒,秒` |
-| 10 | 配乐：列候选、测量后选择，必要时主体曲 + 结尾曲拼接 | `scripts/bgm.mjs "情绪词"`、`scripts/bgm_join.py` |
-| 11 | 渲染前评分 | [`references/qa-rubric.md`](references/qa-rubric.md) |
-| 12 | 渲染 + 测量 | `npx hyperframes render -q delivery`，`scripts/deliver_check.sh` |
-| 13 | 交付说明 | `交付说明.md` |
-| 14 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `SKILL.md` 第 14 步 |
+| 9 | 排版自审（必过）：真实播放器里全片每 0.2 秒、每张卡入场 / 退出 / 舞台动作每 0.05 秒测量遮挡、裁切、列表对齐、字号、孤字、安全区、层级、动画中的重叠；严重 / 一般 / 设计性三类，连续采样合并成事件，附"首次严重事件 / 确认修复 / 未解决"三个数 | `npx hyperframes preview --background` → `node scripts/layout_audit.cjs`（改了规则先跑 `--selftest --at 秒`） |
+| 10 | 截帧自检（审美、构图、语义） | `scripts/snap.py cards` / `transitions` / `at 秒,秒` |
+| 11 | 配乐：列候选、测量后选择，必要时主体曲 + 结尾曲拼接 | `scripts/bgm.mjs "情绪词"`、`scripts/bgm_join.py` |
+| 12 | 渲染前评分 | [`references/qa-rubric.md`](references/qa-rubric.md) |
+| 13 | 渲染 + 测量 | `npx hyperframes render -q delivery`，`scripts/deliver_check.sh` |
+| 14 | 交付说明 | `交付说明.md` |
+| 15 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `SKILL.md` 第 15 步 |
 
 ## 频道外观
 
@@ -219,11 +220,12 @@ CARDS = [
 
 ## 质量门槛
 
-渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：先看清晰度、再看丰富度、最后看统一性；41 条必过项全部通过、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
+渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：先看清晰度、再看丰富度、最后看统一性；45 条必过项全部通过（排版自审没有严重事件）、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
 - 每个素材卡回答"必要 / 优质 / 匹配"（spec 里写 `why=`），答不上就替换或删除。
 - 动画表达文案里的关系（从少到多、从小到大、从弱到强、从乱到清、两者差距），每个重要动画做完都截帧核对。
 - 标题和字幕字体可分、相距 ≥ 100 px；每行说明文字有足够阅读时间；字不压图；没有新的换行。
+- 列表编号同列、空隙一致、文字起点同列，行与行不拥挤；只有一行时不编号；插画与文字之间留白。可测量的排版问题由 `layout_audit.cjs` 一次查全（含入场、移动、退出过程），不靠逐个截图碰运气。
 - 第 0 帧就有钩子；有可迁移方法时结尾有结构化记忆卡，开头的承诺在结尾兑现。
 - 头像里是完整的头；人物、肖像、实物主体完整、构图正确。
 - 配乐在手机外放上说话时比人声低 12～15 dB；渲染后响度 −16～−14 LUFS，峰值 ≤ −1 dB。只说"已测量""已抽帧检查"，不说"已试听"。
@@ -265,6 +267,7 @@ scripts/
   motifs.py chalk.py chalk.cjs vendor/rough.cjs.js            粉笔线描：文字卡小插画、细线人物（chalk.figure）、道具
   stage.py icons.py lift.swift                               2.5D 舞台场景、结尾记忆卡（recap）、主体抠图（Vision 主体提取）
   trim_suggest.py                                            列出可删的重复 / 口头禅 / 重说句子（只列不删）
+  layout_audit.cjs                                           排版自审：遮挡、裁切、对齐、字号、孤字、安全区、层级、动画稳定性（--selftest 验证规则）
   music_probe.py bgm_join.py bgm_mix.py                      选曲测量（手机频段、单声道兼容）、按结构换曲、整形 + 随人声让位 + 按手机外放定电平
   sfx_pack.mjs mix_preview.py finish_audio.sh                柔和音效包、离线混音测量 + 试听包、成片响度与真峰值
   safe_preview.py                                            把抖音 / 视频号的界面遮挡区画在截帧上，检查安全区

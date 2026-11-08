@@ -1112,14 +1112,16 @@ def build_number(c, cd):
     inner = (f'<div class="nb-l">{html.escape(cd.get("label", ""))}</div>'
              f'<div class="nb-v">{html.escape(cd.get("prefix", ""))}<span class="nb-digits">{"".join(cols)}</span><span class="nb-u">{html.escape(cd.get("unit", ""))}</span></div>'
              f'<div class="nb-e">{html.escape(cd.get("en", ""))}</div>')
-    if cd.get("promise"):   # v2.8: what the viewer takes away if they stay (e.g. "文末 · 一张能力清单")
-        pr = c.uid("pr")
-        inner += f'<div id="{pr}" class="nb-pr"><i></i>{html.escape(cd["promise"])}<i></i></div>'
-        c.js.append(f"tl.fromTo('#{pr}',{{opacity:0,y:10}},{{opacity:1,y:0,duration:.6,ease:'power2.out'}},{c.L(m(cd.get('promise_t', cd.get('items_t', cd['t0'])))) + 1.6});")
     if cd.get("items"):   # v2.8 roadmap: name what is coming, so the structure is clear from the start
         rm = c.uid("rm")
-        inner += (f'<div id="{rm}" class="nb-rm">' + '<i class="sep"></i>'.join(f'<span><b>{"①②③④⑤"[k]}</b>{html.escape(x)}</span>' for k, x in enumerate(cd["items"])) + '</div>')
+        # v2.8.1: one row only when it fits the safe width (x 150-930); otherwise a centred column, never clipped
+        _w = sum(len(x) for x in cd["items"]) * 50 + len(cd["items"]) * 48 + (len(cd["items"]) - 1) * 45
+        inner += (f'<div id="{rm}" class="nb-rm{" col" if _w > 760 else ""}">' + '<i class="sep"></i>'.join(f'<span><b>{"①②③④⑤"[k]}</b>{html.escape(x)}</span>' for k, x in enumerate(cd["items"])) + '</div>')
         c.js.append(f"tl.fromTo('#{rm} span',{{opacity:0,y:12}},{{opacity:1,y:0,duration:.5,ease:'power2.out',stagger:.25}},{c.L(m(cd.get('items_t', cd.get('t_in', cd['t0']))) + 0.9)});")
+    if cd.get("promise"):   # v2.8 (v2.8.1: below the roadmap): what the viewer takes away if they stay (e.g. "文末 · 一张能力清单")
+        pr = c.uid("pr")
+        inner += f'<div id="{pr}" class="nb-pr"><i></i>{html.escape(cd["promise"])}<i></i></div>'
+        c.js.append(f"tl.fromTo('#{pr}',{{opacity:0,y:10}},{{opacity:1,y:0,duration:.6,ease:'power2.out'}},{c.L(m(cd.get('promise_t', cd.get('items_t', cd['t0'])))) + (0.9 + 0.25 * len(cd.get('items', [])) + 0.4 if cd.get('items') and 'promise_t' not in cd else 1.6)});")
     kid = wrap_card(c, cd, a, b, inner, glass=False, extra_cls="nb", w=1000)
     lt = c.L(t_in)
     # roll every digit column to its value, rightmost digit settling first (seek-safe: plain fromTo per strip)
@@ -1411,7 +1413,8 @@ def build_board_ed(c, cd):
             fs_row = max(44, min(base, int((CARD_W - 150) / max(1.0, glyph_w(r["text"]) * 1.03))))
             if fs_row == 44 and glyph_w(r["text"]) * 44 * 1.03 > CARD_W - 150:
                 print(f"!! list line too long for one line even at 44px: {r['text']} -- shorten it")
-            rows.append(f'<div id="{rid}" class="eb-row"><span class="eb-n">{n:02d}</span><span class="eb-t" style="font-size:{fs_row}px;white-space:nowrap"><span class="eb-w"><span class="eb-x">{body}</span>{sk}</span></span></div>')
+            num = f'<span class="eb-n">{n:02d}</span>' if sum(1 for q in cd["rows"] if "text" in q) >= 2 else ""   # v2.8.1: one line is not a list
+            rows.append(f'<div id="{rid}" class="eb-row">{num}<span class="eb-t" style="font-size:{fs_row}px;white-space:nowrap"><span class="eb-w"><span class="eb-x">{body}</span>{sk}</span></span></div>')
             ed_row_in(c, rid, m(r["t"]))
     art = motifs.render(c, cd["art"], API) if cd.get("art") else ""   # a small picture of what the words mean
     # v2.4 default: no numbered list -> centre the whole card; a card can say align="left" / "center" (long sentences,
@@ -1650,6 +1653,16 @@ def captions():
                 a0 = i0 + cuts_[q]
                 a1 = min(i1, a0 + len(sub))
                 groups.append([sub, m(t_of(a0)[0]), m(t_of(max(a0, a1 - 1))[1])])
+    # v2.8.1: a caption chunk of 1-2 glyphs never stands alone (the user: 不能出现孤字) -- it joins its neighbour
+    i = 0
+    while i < len(groups):
+        g_ = groups[i]
+        if len(g_[0].strip()) <= 2 and len(groups) > 1:
+            if i > 0 and len(groups[i - 1][0]) + len(g_[0]) <= 15 and g_[1] - groups[i - 1][2] < 0.8:
+                groups[i - 1][0] += g_[0]; groups[i - 1][2] = max(groups[i - 1][2], g_[2]); groups.pop(i); continue
+            if i + 1 < len(groups) and len(groups[i + 1][0]) + len(g_[0]) <= 15:
+                groups[i + 1][0] = g_[0] + groups[i + 1][0]; groups[i + 1][1] = min(groups[i + 1][1], g_[1]); groups.pop(i); continue
+        i += 1
     # timing: open at first glyph, close at next group's start (cap 0.6s linger)
     out = []
     for i, (txt, a, b) in enumerate(groups):
@@ -1990,6 +2003,11 @@ def main():
             cd["_handoff"] = True; nx["_from_depth"] = True
     for cd in spec.CARDS:
         c = comps[cd["ch"]]
+        fr = first_row_t(cd) if cd["kind"] == "board" else None   # hooks have no panel: nothing shows before a line
+        if fr is not None and m(fr) - m(cd["t0"]) > 0.9:   # v2.8.1 (A17): a card never sits on screen empty
+            print(f"!! card {cd['kind']} @{cd['t0']} is empty for {m(fr) - m(cd['t0']):.1f}s before its first line -- start it later or land a line sooner")
+        if m(cd["t0"]) < c.start - 0.01:   # v2.8.1: a card cannot start before its chapter's sub-composition does
+            print(f"!! card {cd['kind']} @{cd['t0']} starts before chapter {cd['ch']} -- move the chapter start or the card to the previous chapter")
         BUILDERS[cd["kind"]](c, cd)
     # cards may run past their chapter end: extend host to the latest card end
     out_bounds = []
@@ -2030,6 +2048,22 @@ def main():
         os.makedirs(os.path.join(HF, "assets", "icons"), exist_ok=True)
         json.dump({k: icons.credit(k) for k in sorted(STAGE.ICON_USED)}, open(os.path.join(HF, "assets", "icons", "CREDITS.json"), "w"), ensure_ascii=False, indent=1)
     open(os.path.join(HF, "check_at.txt"), "w").write(",".join(str(x) for x in sorted(set(at))))
+    # v2.8.1: animation windows for layout_audit.cjs -- every card's entrance and exit, every stage move / camera key
+    # and every row landing, sampled densely (the faults the user saw happened while things moved, not when settled)
+    win = []
+    for cd in spec.CARDS:
+        a_, b_ = m(cd["t0"]), (FILM if cd.get("t1", 0) >= 9999 else m(cd["t1"]))
+        win += [(a_, a_ + 0.9), (max(a_, b_ - 0.6), b_)]
+        for k_, v_ in cd.items():
+            if k_ in ("moves", "cam", "out") and isinstance(v_, list):
+                win += [(m(it[0]), m(it[0]) + 1.4) for it in v_ if isinstance(it, (list, tuple)) and it and isinstance(it[0], (int, float))]
+        for r_ in cd.get("rows", []) or []:
+            if isinstance(r_, dict) and isinstance(r_.get("t"), (int, float)): win.append((m(r_["t"]), m(r_["t"]) + 0.7))
+            if isinstance(r_, dict) and isinstance(r_.get("strike"), (int, float)): win.append((m(r_["strike"]), m(r_["strike"]) + 0.6))
+        for l_ in cd.get("layers", []) or []:
+            if isinstance(l_.get("t"), (int, float)): win.append((m(l_["t"]), m(l_["t"]) + 0.8))
+    json.dump({"duration": FILM, "windows": sorted((round(x, 2), round(y, 2)) for x, y in win if y > x)},
+              open(os.path.join(HF, "audit_windows.json"), "w"))
     print("DUR", DUR, ("+ tail %.1f" % END_TAIL) if END_TAIL else "", "captions", len(caps), "sfx", len(SFX), "cards", len(spec.CARDS), "| settled samples:", len(at), "-> hf/check_at.txt")
 
 main()

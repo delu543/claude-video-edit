@@ -141,3 +141,11 @@ dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<m
 - `kind="hook", kicker="缺口发现力 · 练法 1"`: a small label above the headline that marks a method / takeaway.
 - `kind="number", items=["…", "…"], items_t=…, promise="文末 · 一张能力清单"`: a roadmap of what is coming, and the payoff the viewer gets for staying.
 - `kind="recap"` (stage.py `build_recap`): `kicker`, optional `art=[chalk ops]` + `art_h`, `items=[dict(t, key, name, parts=[(t, text), …])]`, `lines=[(t, text), …]`, `q=(t, text)`, `t1=9999` = to the end of the film incl. END_TAIL, `top=` to move the block.
+
+## v2.8.1 additions: layout
+
+- `kind="number", items=[...]`: the roadmap stays one row when it fits the 760 px safe width, otherwise it stacks into one centred column (markers in one column); `promise` appears under it once all names are in.
+- `kind="board"`: rows are numbered (01, 02 …) only when the card has two or more text rows.
+- `kind="recap"`: the items are one centred block with a shared left edge (numbers / = / + in fixed columns); `key` is the marker shown (use the same numbering as the method labels, e.g. "1", "2", "3"). Keep the whole card between y 300 and 1440 (`top=`, `art_h=`); `layout_audit.cjs` reports it when it is not.
+- Stage `text` layers are screen-space: a stage `cam` push or a `moves` entry on the drawing a label belongs to pulls them apart. Move drawings without labels, or keep labelled drawings still.
+- After building, run `node scripts/layout_audit.cjs` with the preview server up (SKILL step 9): no 严重 events before rendering.

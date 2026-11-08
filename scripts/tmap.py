@@ -13,4 +13,4 @@ def m(t):
 def dropped(a,b):
     """True when most of the source span a..b was removed on purpose (a false start, a hesitation)"""
     if b<=a: return any(x<=a<=y for x,y in DROPS)
-    return sum(max(0,min(b,y)-max(a,x)) for x,y in DROPS)>=0.6*(b-a)
+    return sum(max(0,min(b,y)-max(a,x)) for x,y in DROPS)>=0.4*(b-a)   # v2.8.1: a word 40 % cut is not heard as a word

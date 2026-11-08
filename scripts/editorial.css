@@ -63,7 +63,7 @@ html, body { background:#0C0C0E; }
 .card.glass { background:linear-gradient(180deg, rgba(44,44,50,.62), rgba(22,22,26,.70)) !important; border:1px solid rgba(255,255,255,.13) !important;
   box-shadow:0 40px 100px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14) !important; border-radius:28px !important; backdrop-filter:blur(26px) saturate(140%); }
 em.l, .l { color:var(--gold); } em.r, .r { color:var(--coral); }
-.lb { font:500 22px 'Noto Sans SC' !important; letter-spacing:.18em !important; color:var(--sub) !important; }
+.lb { font:500 28px 'Noto Sans SC' !important; letter-spacing:.14em !important;   /* v2.8.1: phone reading floor is 28 px */ color:var(--sub) !important; }
 .lb .dot { border-radius:50%; background:var(--gold) !important; box-shadow:none !important; }
 .lb .tagr { border-color:rgba(255,255,255,.18) !important; color:var(--sub) !important; border-radius:20px !important; }
 .row.tx { letter-spacing:-.005em; }
@@ -129,7 +129,7 @@ em.l, .l { color:var(--gold); } em.r, .r { color:var(--coral); }
 /* list card */
 .card.eb { padding:36px 44px 40px !important; }
 .eb-head { display:flex; align-items:center; gap:18px; margin-bottom:28px; }
-.eb-head span { font:500 25px 'Noto Sans SC'; letter-spacing:.22em; color:rgba(245,245,247,.62); white-space:nowrap; }
+.eb-head span { font:500 28px 'Noto Sans SC'; letter-spacing:.16em; color:rgba(245,245,247,.62); white-space:nowrap; }
 .eb-head i { flex:1; height:1px; background:linear-gradient(90deg, rgba(240,180,76,.7), rgba(240,180,76,0)); }
 .eb-row { display:flex; align-items:baseline; gap:26px; padding:20px 0 22px; }
 .eb-row + .eb-row { border-top:1px solid; border-image:linear-gradient(90deg, rgba(255,255,255,.14), rgba(255,255,255,0)) 1; }
@@ -164,7 +164,7 @@ em.l, .l { color:var(--gold); } em.r, .r { color:var(--coral); }
 .eb-big .c { display:inline-block; }
 /* conclusion (v2.3): no plate and no slam -- light type on the ground, a drawn arrow, the key word circled by hand */
 .eb-con { display:flex; align-items:center; gap:22px; margin-top:26px; padding:14px 0 6px; color:#F5F5F7; position:relative; }
-.eb-con b { font:600 56px 'Noto Sans SC'; letter-spacing:.01em; white-space:nowrap; text-shadow:0 2px 14px rgba(0,0,0,.35); }
+.eb-con b { font:600 62px 'Noto Sans SC';   /* v2.8.1: the conclusion outranks the rows and the caption */ letter-spacing:.01em; white-space:nowrap; text-shadow:0 2px 14px rgba(0,0,0,.35); }
 .eb-ar { flex:0 0 auto; width:60px; height:30px; overflow:visible; }
 /* no vector-effect:non-scaling-stroke here: with pathLength=1 it stops the draw-on part way (2026-11-06) */
 .eb-ar path, .cr-o path, .kw-u path { fill:none; stroke:#F0B44C; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:0; }
@@ -185,7 +185,7 @@ em.l, .l { color:var(--gold); } em.r, .r { color:var(--coral); }
 .eb-grid line { stroke:rgba(255,255,255,.07); stroke-width:1; }
 /* zone fit: the list card reads larger under a top avatar already (zoom 1.16); keep FULL-zone cards compact */
 .fz.eb { padding:26px 34px 28px !important; }
-.fz .eb-t { font-size:44px; } .fz .eb-n { font-size:32px; } .fz .eb-row { padding:10px 0 12px; } .fz .eb-big { font-size:76px; }
+.fz .eb-t { font-size:44px; } .fz .eb-n { font-size:32px; } .fz .eb-row { padding:14px 0 16px; } .fz .eb-big { font-size:76px; }
 /* two-bar comparison: lit columns on a faint track, values in metal */
 .vb { gap:90px !important; padding:10px 60px 0 !important; }
 .vbt { width:170px !important; border-radius:18px 18px 6px 6px; background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
@@ -272,7 +272,7 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .nfacts { display:flex; justify-content:center; align-items:stretch; margin-top:22px; }
 .nf { display:flex; flex-direction:column; align-items:center; gap:6px; padding:0 34px; white-space:nowrap; }
 .nf + .nf { border-left:1px solid rgba(255,255,255,.16); }
-.nf .k { font:500 22px 'Noto Sans SC'; letter-spacing:.2em; color:rgba(245,245,247,.55); }
+.nf .k { font:500 28px 'Noto Sans SC'; letter-spacing:.12em; color:rgba(245,245,247,.55); }
 .nf .v { font:600 38px 'Noto Sans SC'; color:#F5F5F7; }
 .nf .v em { font-style:normal; color:#F5BC55 !important; -webkit-text-fill-color:#F5BC55; background:none !important; }
 /* multi-line body text never strands a glyph on its own line */
@@ -298,17 +298,18 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 
 
 /* ==== v2.7 (2026-11-07) headlines: serif display voice, designed layouts, clear air above the caption ==== */
-.zone.z-FULL > .card.hook.hd { margin-bottom:86px; }          /* block ends at y 1140: 100 px above the caption line */
+.zone.z-FULL > .card.hook.hd { margin-bottom:86px; }
+.zone.z-FULL > .card.hook.q2c { margin-bottom:86px; }   /* v2.8.1: the two-line question keeps the same 100 px above the caption */          /* block ends at y 1140: 100 px above the caption line */
 .card.hook.hd { text-align:center; }
 .hd-l { font-family:'Noto Serif SC'; font-weight:900; line-height:1.16; letter-spacing:.02em; color:#FBFAF6;
   text-shadow:0 8px 34px rgba(0,0,0,.62), 0 2px 6px rgba(0,0,0,.5); }
 .hd-l .c { display:inline-block; }
-.hd-l + .hd-l { margin-top:10px; }
+.hd-l + .hd-l { margin-top:26px; }   /* v2.8.1: stacked headline lines need air */
 .hd-l .c.l { color:#F7BF5A; } .hd-l .c.r { color:#FF7A5A; }
 .hk-k { position:relative; display:inline-block; white-space:nowrap; }
 .hk-k .kw-u { bottom:-.12em; height:.2em; }
 .hk-k.r .kw-u path { stroke:#FF6B4A; }
-.hd-set { font-family:'Noto Sans SC'; font-weight:500; letter-spacing:.12em; color:rgba(250,248,242,.86); margin-bottom:14px;
+.hd-set { font-family:'Noto Sans SC'; font-weight:500; letter-spacing:.12em; color:rgba(250,248,242,.86); margin-bottom:20px;
   text-shadow:0 2px 16px rgba(0,0,0,.7); white-space:nowrap; }
 .hd-set em { font-style:normal; }
 .hd-bar { display:block; width:84px; height:3px; margin:0 auto 26px; border-radius:2px; background:linear-gradient(90deg,#FFD58A,#F0B44C); transform-origin:50% 50%; }
@@ -386,7 +387,7 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .stg-t.metal { font-family:'Noto Serif SC'; font-weight:900; background:linear-gradient(180deg,#FFFFFF,#E8E6E0 40%,#A9A6A0 75%,#77746E); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:none; filter:drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
 .stg-t.tag { display:inline-block; width:auto !important; font:600 34px 'Noto Sans SC'; padding:10px 24px 12px; border-radius:40px;
   background:rgba(28,28,32,.66); box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.1), 0 16px 34px rgba(0,0,0,.45); backdrop-filter:blur(14px); }
-.stg-t.label { font:500 26px 'Noto Sans SC'; letter-spacing:.26em; color:rgba(245,245,247,.68); }
+.stg-t.label { font:500 30px 'Noto Sans SC'; letter-spacing:.14em; color:rgba(245,245,247,.74); }   /* v2.8.1: >= 28 px floor */
 .stg-t.note { font:600 40px 'Noto Serif SC'; color:#F5BC55; }
 .stg-t em.l, .stg-t .l { color:#F7BF5A; } .stg-t em.r { color:#FF7A5A; }
 .stg-num { text-align:center; }
@@ -417,9 +418,14 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .card.hook.hd.hd-rule .hd-kick { justify-content:flex-start; }
 /* opening roadmap under a number: what the viewer will take away */
 .nb-rm { display:flex; justify-content:center; align-items:center; gap:22px; margin-top:34px; white-space:nowrap; }
-.nb-rm span { font:700 48px 'Noto Serif SC'; color:#F4F2EC; letter-spacing:.04em; }
+.nb-rm span { font:700 48px 'Noto Serif SC';   /* row form */ color:#F4F2EC; letter-spacing:.04em; }
 .nb-rm span b { font:500 38px 'Noto Sans SC'; color:#F0B44C; margin-right:10px; }
 .nb-rm .sep { display:block; width:1px; height:30px; background:rgba(255,255,255,.22); }
+.nb-rm.col { display:inline-flex; flex-direction:column; align-items:flex-start; gap:18px; margin-top:30px; }   /* v2.8.1: 3+ names stack as one centred block, markers in one column */
+.nb-rm.col span { display:flex; align-items:baseline; gap:16px; line-height:1.25; font-size:64px; }   /* v2.8.1: stacked roadmap names read above the caption */
+.nb-rm.col span b { width:1.1em; margin-right:0; text-align:center; font-size:48px; }
+.tc-e { font-size:30px !important; }   /* v2.8.1: title-card English line at the 28 px floor or above */
+.nb-rm.col .sep { display:none; }
 /* end recap card: a light, structured page in the channel's voice -- not a slide */
 .rc { position:absolute; left:150px; width:780px; display:flex; flex-direction:column; align-items:center; text-align:center; transform-origin:50% 40%; }
 .rc-artl { position:absolute; inset:0; pointer-events:none; }
@@ -456,3 +462,18 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .rc-l { font-size:52px !important; }
 .rc-ls { margin-top:34px !important; }
 .rc-q { font-size:36px !important; margin-top:32px !important; }
+/* v2.8.1 list alignment (the user, 2026-11-07: "123 点的对齐，包括中间的空隙，首先要对齐……字和字、行和行之间的布局也不要过于拥挤"):
+   a list is one block centred as a whole; inside it the numbers sit in one fixed-width column, the = / + markers in one
+   column under the names, the gap after every marker is the same, and items are separated by air, not rules. */
+.rc-list { display:flex; flex-direction:column; align-items:flex-start; gap:30px; margin-top:10px; }
+.rc-list .rc-it { width:auto; padding:0 !important; }
+.rc-list .rc-h { justify-content:flex-start; gap:18px; }
+.rc-list .rc-i { display:inline-block; width:46px; text-align:right; font-size:46px !important; line-height:1; }
+.rc-list .rc-n { font-size:60px !important; line-height:1.18; }
+.rc-list .rc-p { align-items:flex-start; gap:10px; margin-top:22px; padding-left:64px; }
+.rc-list .rc-pl { gap:16px; line-height:1.4; }
+.rc-list .rc-op { width:1em; text-align:center; }
+.rc-ls { margin-top:36px !important; }
+.rc-l { font-size:48px !important; line-height:1.4 !important; }
+.rc-l + .rc-l { margin-top:22px; }   /* v2.8.1: a keyword underline needs air before the next line */
+.rc-q { margin-top:30px !important; font-size:32px !important; }

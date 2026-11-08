@@ -22,7 +22,7 @@
 | PIP_BL / PIP_BR | (182 / 898, 1430) r140 | 250～1166 | 1182 |
 | GFX | — | 300～1300；素材窗口 560～1280 | 1330 |
 
-卡片固定 900 宽（左右 90 px），不放大贴边；主题标签在左上（48, 178），只和右上头像同框。
+卡片固定 900 宽（左右 90 px），不放大贴边；没有左上主题标签（v2.7.1 起取消）。
 
 **动效**（减少"AI 感"：动作服务于这句话，而不是每张卡同一个模板）：
 - 关键词按口播点亮：`[强调]` 的词先是白色，说到它的那一刻才有一道金色扫过并画出细下划线（build 从转录里找这个词的时间）。
@@ -223,3 +223,14 @@
 - No top-left topic tag / countdown anywhere (removed at the user's request).
 - Portrait circles: AVATAR (540, 472, r172), PIP_TL/TR (272 / 808, 432, r112), PIP_BL/BR (272 / 808, 1340, r100).
 - Every content zone and caption line is derived from the portrait in build.py (`RING` 12, `CLEAR` 70, `CAP_H` 72): AVATAR 726–1300 (caption 1370), PIP_TL/TR 626–1260 (caption 1330), PIP_BL/BR 300–1012 (caption 1082, portrait from 1228), GFX 300–1260. Stages, footage bands and the news screenshot use the same zones, so changing a circle moves everything with it.
+
+## v2.8.1 文字排版：对齐、留白、字号（2026-11-07）
+
+- **列表是一个整体居中的块，块内左对齐**：编号 / 符号列宽固定（行动清单的 1/2/3 宽 46 px、右对齐；路线图 ①②③ 宽 1.1 em、居中），编号后空隙固定（18 px / 16 px），文字起点同列；= / + 符号在名称下方的同一列（缩进 64 px）。同类列表全片一致。
+- **留白**：标题行与行 26 px（给关键词下划线留位置）；setup 小字到大字 20 px；行动清单项目之间 30 px、名称到说明 22 px、升华句之间 22 px；FULL 上的问句卡和钩子一样离字幕 100 px。
+- **字号下限 28 px**（1080 宽）：板卡眉题 28 px、舞台标签 30 px、新闻事实标签 28 px、标题卡英文 30 px。放不下就删字，不缩字。
+- **层级**：舞台标题 64–70 px（明显大于字幕的约 57 px）；结论行（stamp）62 px 衬线；竖排路线图名称 64 px、编号 48 px。
+- **一行不算列表**：只有一行文字的卡不加 "01"。
+- **路线图**：一行放得下（安全宽度 760 px 内）就横排，放不下自动竖排成整体居中的块；"文末 · 一张 xx 清单"放在路线图下面、名称全部出现后再出现。
+- **插画与文字留白 ≥ 14 px**；标签贴着的画如果要动，标签所在的图层就不能单独移动（舞台文字在屏幕空间，不跟画走）。
+- 这些都由 `layout_audit.cjs` 在真实播放器里测量（见 requirements §16、qa-rubric A42–A45）。
