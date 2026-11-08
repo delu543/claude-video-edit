@@ -70,7 +70,7 @@ fetch_font() {   # $1 package, $2 cache folder, $3.. weights
   done
 }
 fetch_font noto-sans-sc noto-sans-sc 500 600 700 800 900
-fetch_font noto-serif-sc noto-serif-sc 600 900
+fetch_font noto-serif-sc noto-serif-sc 500 600 700 800 900   # v2.7: headlines, recap, labels
 
 step "Chromium for source screenshots (Playwright)"
 PWC="$(ls -d "$CACHE"/node/node_modules/playwright-core "$HOME"/.npm/_npx/*/node_modules/playwright-core 2>/dev/null | head -1)"
@@ -81,9 +81,9 @@ if ls -d "$HOME"/Library/Caches/ms-playwright/chromium-* >/dev/null 2>&1; then o
 elif (( ! CHECK )); then npx -y playwright@1.48.2 install chromium >/dev/null 2>&1 && ok "Chromium installed" || bad "Chromium install failed"
 else bad "Chromium missing: npx playwright install chromium"; fi
 
-step "Swift helpers (Vision face / OCR / person matte)"
+step "Swift helpers (Vision face / OCR / person matte / subject lift)"
 if (( ! CHECK )); then source "$SKILL/scripts/env.sh" >/dev/null 2>&1; fi
-for t in face ocr ocrdump seg; do [[ -x "$CACHE/bin/$t" ]] && ok "$t" || bad "$t not compiled (source scripts/env.sh compiles them)"; done
+for t in face ocr ocrdump seg lift; do [[ -x "$CACHE/bin/$t" ]] && ok "$t" || bad "$t not compiled (source scripts/env.sh compiles them)"; done
 
 step "HeyGen sign-in (music library; free)"
 if npx -y hyperframes auth status 2>/dev/null | grep -qi "account"; then ok "signed in"

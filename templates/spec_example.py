@@ -65,3 +65,22 @@ CARDS = [
     dict(ch="c2", kind="finale", t0=170.0, t1=9999, rows=[(170.0, "存钱靠的不是意志力"), (173.0, "是一套[自动]的流程")],
          t_end=176.0, peak_t=173.0, end_lines=["先存", "再花"], end_q="你从哪个月开始？"),
 ]
+
+# ---- v2.7 / v2.8 patterns (fictional; copy and adapt) ----------------------------------------------------------
+# Frame 0 hook that names the topic (golden 3 s):
+#   dict(ch="c0", kind="hook", t0=0.0, t1=3.8, rows=[dict(t=0.0, text="存钱"), dict(t=0.0, text="比赚钱 [更难]")]),
+# Roadmap + promise when the speaker says "三个原因":
+#   dict(ch="c0", kind="number", t0=12.0, t1=15.0, value="3", label="存不下钱的", unit="个原因",
+#        items=["开销跟涨", "靠意志力", "没有自动化"], promise="文末 · 一张存钱清单"),
+# A method label on a how-to headline:
+#   dict(ch="c2", kind="hook", t0=80.0, t1=85.0, kicker="自动化 · 做法 1", rows=[dict(t=80.2, text="工资一到 [先转走]")]),
+# A 2.5D stage where the motion is the meaning (few -> many):
+#   dict(ch="c1", kind="stage", why=("必要: …", "优质: …", "匹配: …"), t0=40.0, t1=48.0, ground="glow", layers=[
+#       dict(id="me", chalk=[("figure", 540, 1150, .62, {"t": 40.2, "col": "#F0B44C", "fill": True})], t=40.2, z=0),
+#       dict(id="few", chalk=[("figure", 440, 1146, .5, {"t": 43.0, "drop": True}), ("figure", 640, 1146, .5, {"t": 43.2, "drop": True, "dir": -1})], t=43.0, z=0, gold=False),
+#       dict(id="h", text="只是[身边的人]在用", x=540, y=1228, z=0, t=44.0, size=60, w=700)],
+#       cam=[(40.2, dict(x=540, y=1090, zoom=1.6)), (43.0, dict(x=540, y=1080, zoom=1.1))]),
+# Structured end card, held after the last word (set END_TAIL = 5.5 at module level, then re-run bgm_join + bgm_mix):
+#   dict(ch="c4", kind="recap", why=(…), t0=300.0, t1=9999, kicker="存钱 · 三步清单",
+#        items=[dict(t=300.4, key="a", name="先存后花", parts=[(300.9, "工资到账先转走"), (301.4, "剩下的才是预算")]), …],
+#        lines=[(304.0, "不靠意志力"), (305.2, "靠一个[自动的系统]")], q=(307.0, "你现在先做哪一步？")),

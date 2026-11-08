@@ -137,6 +137,8 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 ## 改这个 skill
 
+- **仓库是完整、可复现的系统**（用户 2026-11-07）：每次改进都同步更新它影响到的全部内容——脚本、`editorial.css`、本文件、`references/`、模板、`setup.sh`（新依赖、字体、编译的小工具）、`README.md`（功能、版面数字、组件、质量门槛、复现步骤）——让别人在另一个 Claude 账号上照着仓库就能达到当前效果。提交前跑 `setup.sh --check`，核对 README 和代码一致。
+
 - 用户会持续迭代这个 skill。新的要求整理成通用规则写进 `references/requirements.md`（只写当前规则，不写某条片子的经过）；原话、时间和具体经过追加到本机的 `local/requirements-history.md`（`local/` 不进仓库）。违反过的要求同时加进 `qa-rubric.md` 的必过项。
 - 仓库里的文档保持"最终版"：写规则和做法，不写某条片子里出现过的具体问题、截图或个人素材；这些放 `local/`。
 - 新的手法：先在项目里做，验证好再进 build.py，并在 `toolkit.md`、`spec-format.md`、`benchmark-xiaolin.md` 第 6 节同步。
