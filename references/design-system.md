@@ -109,7 +109,7 @@
 
 ## 音效
 
-完整的电平、映射表和使用规则见 `audio.md`。要点：默认 `music-led`，卡片入场不出声；同类音效轮换；每个 `<audio>` 都写 data-duration。
+完整的电平、映射表和使用规则见 `audio.md`。要点：默认 `voice-led`，卡片入场不出声；同类音效轮换；每个 `<audio>` 都写 data-duration。
 
 ## 调色
 

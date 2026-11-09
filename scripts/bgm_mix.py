@@ -26,10 +26,10 @@ args = sys.argv[1:]
 if not args: sys.exit(__doc__)
 src = args[0]
 opt = lambda k, d: float(args[args.index(k) + 1]) if k in args else d
-SPEECH, DUCK = opt("--speech", -14.0), opt("--duck", 4.0)
+SPEECH, DUCK = opt("--speech", -20.0), opt("--duck", 4.5)   # v2.11: measured against the benchmark, full band, see mix_preview
 VOICE = "hf/assets/talk.mp4"
 TMP = os.path.join("src", "music", "_mix"); os.makedirs(TMP, exist_ok=True)
-TONE = ("highpass=f=45:poles=2,lowshelf=f=140:g=-3,equalizer=f=2600:t=q:w=1.1:g=-3,"
+TONE = ("highpass=f=90:poles=2,lowshelf=f=220:g=-9,equalizer=f=2600:t=q:w=1.1:g=-3,"   # v2.11: bass-heavy pads were as loud as ever on headphones while the phone band measured quiet
         "acompressor=threshold=-26dB:ratio=2.2:attack=30:release=400:makeup=1")
 PHONE = "highpass=f=300:poles=2,highpass=f=300:poles=2,lowpass=f=9000"
 # L+R summed to mono, the way one phone speaker plays it: wide, decorrelated music loses up to 3 dB against a centred
@@ -87,12 +87,9 @@ try:
     import spec, json
     from tmap import m as tm
     for cd in spec.CARDS:
-        if cd["kind"] == "titlecard": lifts.append((tm(cd["t0"]) - 0.3, tm(cd["t1"]), 4.0))
-        if cd["kind"] == "finale": lifts.append((tm(cd.get("t_end", cd["t0"])), 1e9, 5.0))
-        if (cd["kind"] == "scene" and cd.get("fn") == "ending") or cd["kind"] == "recap": lifts.append((tm(cd["t0"]), 1e9, 5.0))   # v2.8: the recap card is the ending
-    ch = os.path.join("src", "music", "changes.json")
-    if os.path.exists(ch):
-        lifts += [(c_["t"] - 0.5, c_["t"] + 2.5, 3.0) for c_ in json.load(open(ch))]
+        if cd["kind"] == "titlecard": lifts.append((tm(cd["t0"]) - 0.3, tm(cd["t1"]), 2.0))
+        if cd["kind"] == "finale": lifts.append((tm(cd.get("t_end", cd["t0"])), 1e9, 3.0))
+        if (cd["kind"] == "scene" and cd.get("fn") == "ending") or cd["kind"] == "recap": lifts.append((tm(cd["t0"]), 1e9, 3.0))   # v2.8: the recap card is the ending
     lifts += [(tm(a_), tm(b_), d_) for a_, b_, d_ in getattr(spec, "BGM_LIFTS", [])]
 except Exception as e_:
     print("no lifts:", e_)
@@ -103,6 +100,19 @@ curve = np.zeros(n_)
 for a_, b_, d_ in lifts:
     up = np.clip((tt - (a_ - 1.0)) / 1.0, 0, 1); down = np.clip(1 - (tt - b_) / 1.5, 0, 1)
     curve = np.maximum(curve, d_ * np.minimum(up, down))
+# v2.12: attention at the film's joints. BGM_NODES = [src_t, ...]: the bed takes a short breath just before a new step and comes back a touch forward;
+# BGM_DROPS = [(src_a, src_b), ...]: the bed steps back under a key line, so the sentence stands alone. Small, and only where the structure earns it.
+try:
+    for src_t in getattr(spec, "BGM_NODES", []):
+        t_ = tm(src_t)
+        dip = np.clip((tt - (t_ - .62)) / .22, 0, 1) * np.clip((t_ + .04 - tt) / .1, 0, 1)
+        back = np.clip((tt - t_) / .12, 0, 1) * np.clip(1 - (tt - t_ - .6) / 1.6, 0, 1)
+        curve = curve - 16 * dip + 2 * back
+    for a_, b_ in getattr(spec, "BGM_DROPS", []):
+        ta, tb = tm(a_), tm(b_)
+        curve = curve - 9 * np.clip((tt - (ta - .3)) / .3, 0, 1) * np.clip(1 - (tt - tb) / .7, 0, 1)
+except NameError:
+    pass
 lifted = os.path.join(TMP, "lifted.wav")
 raw = subprocess.run([FF, "-v", "error", "-i", out, "-f", "f32le", "-ac", "2", "-ar", "48000", "-"], capture_output=True).stdout
 x = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()

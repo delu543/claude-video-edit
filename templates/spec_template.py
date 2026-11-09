@@ -1,8 +1,7 @@
 # 新片的 spec 骨架：复制为 $P/spec.py 后填写。所有时间都是原片秒数（src/segs.tsv 第 2 列）。
 # 富文本：[绿色强调]  {红色强调}。每种卡片的字段见 references/spec-format.md。
 
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial")
-# PALETTE = dict(accent="#76B900", hi="#A8E63C", light="#DDF7B0", dark="#3F6B00", on_accent="#0A1405", ground_top="#0C1A12", ground_bottom="#050A07")   # v2.10: 这条片子自己的颜色（不写就是频道金色）
+STYLE = dict(preset="explainer", captions="clean", sfx="voice-led", cut="hard", package="editorial")
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)   # bgm.mjs 生成；volume 按曲子响度算（audio.md）
 
 MODES = [            # 版式：FULL 满屏口播 / AVATAR 顶部居中头像 / PIP_BL PIP_TL PIP_TR PIP_BR 角落头像（不用上下分屏）

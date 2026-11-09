@@ -10,17 +10,6 @@ import spec
 
 HF = os.path.join(ROOT, "hf")
 EDITORIAL_ACCENT = "#F0B44C"   # the channel's one accent (gold) in the editorial package
-def palette(text):
-    """v2.10: a film's own colours (spec.PALETTE), when its subject calls for them. Layout, type and motion are unchanged.
-    accent / hi / light / dark replace the gold family; ground_top / ground_bottom the near-black ground; on_accent is the ink on accent fills."""
-    P = getattr(spec, "PALETTE", None)
-    if not P: return text
-    rgb = lambda h: f"{int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)}"
-    swaps = {"#F0B44C": P["accent"], "#F7BF5A": P["hi"], "#FFD58A": P["hi"], "#FFE7B0": P["light"], "#FFE3A6": P["light"], "#C98A22": P["dark"], "#B97C1B": P["dark"], "#B9831F": P["dark"],
-             "#A8731A": P["dark"], "#1A1206": P.get("on_accent", "#0A1405"), "#141416": P.get("ground_top", "#141416"), "#0A0A0B": P.get("ground_bottom", "#0A0A0B"),
-             "#F5BC55": P["hi"], "240,180,76": rgb(P["accent"]), "255,200,80": rgb(P["hi"]), "255,240,214": rgb(P["light"]), "255,232,190": rgb(P["light"])}
-    for k, v in swaps.items(): text = text.replace(k, v)
-    return text
 def style(name):
     """project override first (styles/<name>), else the skill default; accent recoloured by spec.THEME"""
     p = os.path.join(ROOT, "styles", name)
@@ -31,7 +20,7 @@ def style(name):
         css = css.replace("#D4FF3A", acc).replace("212,255,58", f"{r},{g},{b}")
         hx = lambda k: "#%02X%02X%02X" % tuple(round(v + (255 - v) * k) if k > 0 else round(v * (1 + k)) for v in (r, g, b))
         css = css.replace("#F4FFC4", hx(0.72)).replace("#9DC21A", hx(-0.28))   # light / dark stops of the accent gradients
-    return palette(css)
+    return css
 DUR = round(sum(b - a for a, b in K) - 0.02, 2)
 # v2.8: a film may hold a few silent seconds after the last word (music only) so an end card -- the structured
 # recap viewers save -- can be read and screenshot. spec.END_TAIL seconds; FILM is the full length.
@@ -40,7 +29,7 @@ FILM = round(DUR + END_TAIL, 2)
 _m = m
 def m(t): return min(DUR, _m(t))   # a closing card may say t1=9999 ("to the end"); never run past the film
 LIME, RED, INK, PAPER = "#D4FF3A", "#FF5A3C", "#0B0C0F", "#F5F3EE"
-LIME = (getattr(spec, "PALETTE", None) or {}).get("accent") or (getattr(spec, "THEME", {}) or {}).get("accent") or ("#F0B44C" if (getattr(spec, "STYLE", {}) or {}).get("package", "editorial") == "editorial" else LIME)   # JS highlights follow the accent
+LIME = (getattr(spec, "THEME", {}) or {}).get("accent") or ("#F0B44C" if (getattr(spec, "STYLE", {}) or {}).get("package", "editorial") == "editorial" else LIME)   # JS highlights follow the accent
 
 def r2(x): return round(x, 3)
 def ease_io(u): return 4 * u ** 3 if u < .5 else 1 - (-2 * u + 2) ** 3 / 2
@@ -250,7 +239,11 @@ def screen_text(a, b, text):
 
 # ---------------------------------------------------------------- SFX
 SFX = []
+VOICE_LED_DROP = ("whoosh", "swipe-digital", "whoosh-cinematic", "impact-bass-1", "impact-bass-2", "riser", "glitch-1", "glitch-3")
 def sfx(t, name, vol, lead=0.0):
+    if STYLE["sfx"] == "voice-led":    # v2.11: a talk, not a trailer: no air moves or booms; only small touches tied to something being drawn or marked
+        if name in VOICE_LED_DROP: return
+        vol *= 0.7
     SFX.append((max(0, r2(t - lead)), name, vol))
 WHOOSH = ["whoosh", "swipe-digital", "whoosh"]
 for i, (s, md) in enumerate(MODES[1:]):
@@ -260,6 +253,9 @@ for i, (s, md) in enumerate(MODES[1:]):
         sfx(s + 0.02, "glitch-3", 0.10, 0.2)
     elif md != "GFX":                      # music-led: one soft air move per layout change, none on hard cuts
         sfx(s, w, 1.6 if w == "swipe-digital" else 0.2, 0.06)
+
+for t_ in getattr(spec, "BGM_NODES", []):   # v2.12: one soft note on each joint of the argument, with the breath in the music
+    sfx(m(t_), "ping", 0.3)
 
 # ---------------------------------------------------------------- zones
 def zone_style(md, w=CARD_W):

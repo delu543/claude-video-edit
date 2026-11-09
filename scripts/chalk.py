@@ -13,11 +13,6 @@ import json, os, re, subprocess, html
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WHITE, GOLD, RED, GREY = "#F4F4EF", "#F0B44C", "#FF6B4A", "#9A9A94"
-try:                                       # v2.10: a film's own accent (spec.PALETTE)
-    import spec as _spec
-    GOLD = (getattr(_spec, "PALETTE", None) or {}).get("accent", GOLD)
-except ImportError:
-    pass
 _num = re.compile(r"-?\d+\.\d+")
 
 def _short(d):

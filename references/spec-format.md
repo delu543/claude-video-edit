@@ -82,7 +82,7 @@
 v2.0 默认：
 
 ```python
-STYLE = dict(preset="explainer", captions="clean", sfx="music-led", cut="hard", package="editorial")
+STYLE = dict(preset="explainer", captions="clean", sfx="voice-led", cut="hard", package="editorial")
 BGM = dict(src="assets/bgm/track.mp3", volume=0.42, start=0, carve=0.8)   # volume 按曲子响度算，见 audio.md
 ```
 
@@ -162,10 +162,14 @@ Moving parts are ordinary `moves`: `(131.3, "beam", dict(rot=-7, transformOrigin
 The first `art` layer must land at least 0.6 s after a layout change, and a headline keeps 36 px from an art layer (the build reports both).
 
 
-## v2.10: a film's own colours, several art languages, real logos
+## v2.11: assets follow the subject, the channel look stays
 
-`PALETTE = dict(accent=, hi=, light=, dark=, on_accent=, ground_top=, ground_bottom=)` in spec.py replaces the gold family and the ground everywhere (cards, chalk, highlights). Without it the channel gold stays.
+The channel look (near-black ground, gold accent) is the same in every film; do not recolour a film. A brand colour appears only on that brand's own mark.
 
-`art_list.json` additions: list-level `"palette"` (words) and `"provider"`; per asset `"style": "dark_3d" | "comic" | "ivory_chalk" | "light_chalk"`, `"provider": "openai" | "minimax"`, `"person": "<name>"` (only allowed with `comic`). A real logo goes on a generated object without paying again: `"box_brand": {"from": "box", "line": ..., "why": ..., "cut": "lift", "marks": [{"src": "art/marks/logo.png", "quad": [[x,y] TL, TR, BR, BL]}]}` (source pixels).
+`art_list.json`: per asset `"style": "studio_3d" | "comic" | "ivory_chalk" | "light_chalk"`, `"provider": "openai" | "minimax"`, `"person": "<name>"` (only allowed with `comic`), list-level `"palette"` (words, for comic only). A real logo goes on a generated object without paying again: `"box_brand": {"from": "box", "line": ..., "why": ..., "cut": "lift", "marks": [{"src": "art/marks/logo.png", "quad": [[x,y] TL, TR, BR, BL]}]}` (source pixels). A real mark used as it is: `"brand": {"logo": "art/marks/brand.png", "line": ..., "why": ...}`, then `art="brand"` in a stage.
 
 Stage `art` layers float gently by default (`float=False` for parts of one object and things resting on them). `on="<layer id>"` marks a designed contact, otherwise overlapping pictures are reported. Layer ids `w` and `dr` are reserved.
+
+`STYLE["sfx"] = "voice-led"` (default for new films): no air moves or low booms; only small touches tied to something being drawn or marked.
+
+`BGM_NODES = [src_t, ...]`: at each joint of the argument the music takes a short breath just before and comes back a touch forward, with one soft note (4-6 per film). `BGM_DROPS = [(src_a, src_b), ...]`: the music steps back under a key line. Both are read by `bgm_mix.py` (re-run it after changing them) and by `build.py`.

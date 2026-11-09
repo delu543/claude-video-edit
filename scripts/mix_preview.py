@@ -152,3 +152,10 @@ for tag, af in (("stereo", "anull"), ("phone", SPEAKER)):
 open("audition/试听说明.txt", "w").write("两个文件内容相同：stereo 是混音原样，phone 是模拟手机小喇叭（单声道、去低频）。\n"
     "请用自己的手机外放各听一遍，再把音量调到平时一半左右听一遍：配乐是否一直听得到、是否压人声、音效是否刺耳。\n\n" + "\n".join(lst) + "\n")
 print(f"-> audition/试听_stereo.m4a, audition/试听_phone.m4a ({len(segs)} moments, ~{len(segs) * 15} s): " + " | ".join(lst))
+
+# v2.11: the whole mix, full band, the way the benchmark is measured in the browser (a bass-heavy bed can pass the phone-band number and still sit too loud)
+raw_ = subprocess.run([FF, "-v", "error", "-i", "src/mix_preview.m4a", "-vn", "-ac", "1", "-ar", "44100", "-f", "f32le", "-"], capture_output=True).stdout
+x_ = np.frombuffer(raw_, dtype=np.float32)
+r_ = np.array([10 * np.log10((x_[i:i + 2048] ** 2).mean() + 1e-12) for i in range(0, len(x_) - 2048, 4410)]); r_ = r_[r_ > -90]
+g_ = np.percentile(r_, 90) - np.percentile(r_, 5)
+print(f"voice peak vs quiet floor (full band, p90 - p5): {g_:.1f} dB (benchmark: vertical 17, horizontal 22-25; below 16 means the bed is too loud)" + ("  !! too loud" if g_ < 16 else ""))

@@ -279,7 +279,7 @@ def build(c, cd, A):
             ICON_USED.add(l["icon"])
             tone = l.get("tone", "light")    # light | gold | dim
             gid = f"{el}-g"
-            stops = {"light": ("#FBFAF6", "#D9D6CF", "#9E9B94"), "gold": (lambda P_: (P_["light"], P_["accent"], P_["dark"]) if P_ else ("#FFE7B0", "#F0B44C", "#A8731A"))(getattr(__import__("spec"), "PALETTE", None)), "dim": ("#5E5E64", "#47474C", "#333337")}[tone]
+            stops = {"light": ("#FBFAF6", "#D9D6CF", "#9E9B94"), "gold": ("#FFE7B0", "#F0B44C", "#A8731A"), "dim": ("#5E5E64", "#47474C", "#333337")}[tone]
             glow = {"light": "rgba(255,244,222,.22)", "gold": "rgba(255,200,110,.35)", "dim": "rgba(0,0,0,0)"}[tone]
             flip = ' transform="scale(-1,1)" transform-origin="center"' if l.get("flip") else ""
             inner = ((f'<i class="stg-shadow" style="width:{w * .8:.0f}px;left:{w * .1:.0f}px;top:{h - 20:.0f}px"></i>' if l.get("floor", True) else "")

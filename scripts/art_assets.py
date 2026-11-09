@@ -26,7 +26,7 @@ Run inside the project dir, after spec.py is drafted and before make.sh. The sho
   (add "name:cut": "ok" to art/review.json after looking; dark areas lost -> "cut": "lift" and cut again; parts need luma)
   "$FT_PY" -I art_assets.py cut --approve    # only now can stage layers use the assets
 
-v2.10: per asset "style" (dark_3d, comic, ivory_chalk, light_chalk) and "provider" (minimax, openai: gpt-image-2), one list-level "palette" that ties
+v2.11: per asset "style" (studio_3d, comic, ivory_chalk, light_chalk) and "provider" (minimax, openai: gpt-image-2), one list-level "palette" that ties
 the styles together, "person" (a real person, comic style only), and "from" + "marks" (a real logo composited onto an asset already generated, in perspective, at no cost).
 
 Keys: MINIMAX_API_KEY, MINIMAX_ENV_FILE or ~/.config/minimax/api_key.env; OPENAI_API_KEY, OPENAI_ENV_FILE or ~/.config/openai/api_key.env. Never printed."""
@@ -51,10 +51,10 @@ STYLES = {
     "light_chalk": ("A simple, elegant hand-drawn chalk sketch on a pure black chalkboard. ",
                     " One isolated subject and nothing else. A few confident off-white chalk lines, light loose hatching only in the shadows, visible chalk "
                     "grain, a quiet thoughtful editorial sketch. The background is pure solid black everywhere: no paper texture, no vignette, no frame."),
-    # a film's own palette is passed as {palette}; these two carry no fixed colours (v2.10: the look follows the film's subject)
-    "dark_3d":     ("Premium modern 3D render, a high-end tech keynote visual. ",
-                    " One isolated subject and nothing else in the frame, large in the frame, ultra clean, cinematic rim light, crisp edges. Colours: {palette}. "
-                    "Plain solid near-black background everywhere: no floor, no reflection pool, no vignette, no frame."),
+    # "comic" takes its colours from the list-level "palette" (natural and muted; the channel look does not change from film to film)
+    "studio_3d":   ("Photorealistic premium studio product photograph of a real, physical object. ",
+                    " Natural real materials with fine surface detail, soft warm key light from upper left, gentle fill, no glow, no neon, no outlines. One isolated subject and nothing else in the frame, large and sharp. "
+                    "Plain solid black background everywhere: no floor, no reflection, no vignette, no frame."),
     "comic":       ("Bold modern editorial comic illustration, not vintage and not engraving, clean confident ink outlines, flat cel shading. ",
                     " The whole figure, one isolated subject and nothing else in the frame, expressive and full of character. Colours: only {palette}. "
                     "Plain solid near-black background everywhere: no ground, no speed lines, no frame."),
@@ -83,11 +83,14 @@ def check(d, n_new=None, allow=0):
     errs = []
     if d.get("style") not in STYLES: errs.append(f"style must be one of {list(STYLES)}")
     A = d.get("assets", {})
-    langs = {a.get("style", d.get("style")) for a in A.values() if not a.get("from")}
+    langs = {a.get("style", d.get("style")) for a in A.values() if not (a.get("from") or a.get("logo"))}
     if len(langs) > 3: errs.append(f"{sorted(langs)}: at most three art languages in one film, tied together by one palette")
     if len(langs) > 1 and not d.get("palette"): errs.append("several art languages need one shared \"palette\" to hold them together")
     for k, a in A.items():
         if "__" in k: errs.append(f"{k}: '__' is reserved for parts")
+        if a.get("logo"):             # a real brand file used as it is: nothing is generated
+            if not os.path.exists(a["logo"]): errs.append(f"{k}: logo file {a['logo']} not found")
+            continue
         if a.get("from"):
             if a["from"] not in A or A[a["from"]].get("from"): errs.append(f"{k}: from must name a generated asset in this list")
             for f in ("line", "why"):
@@ -104,7 +107,7 @@ def check(d, n_new=None, allow=0):
         if a.get("cut", "luma") not in ("luma", "lift"): errs.append(f"{k}: cut must be luma or lift")
         if a.get("cut") == "lift" and a.get("parts"): errs.append(f"{k}: parts are split by source pixels, which needs \"cut\": \"luma\"")
     new = list(A) if n_new is None else n_new
-    new = [k for k in new if not A[k].get("from")]
+    new = [k for k in new if not (A[k].get("from") or A[k].get("logo"))]
     n = len(new); cap = max(MAX_IMAGES, allow)
     cost = sum(PRICES.get(provider_of(d, A[k]), PRICE) for k in new)
     limit = MAX_COST_OPENAI if any(provider_of(d, A[k]) == "openai" for k in new) else MAX_COST
@@ -152,7 +155,7 @@ def gen(only, allow):
     todo = []
     for k, a in d["assets"].items():
         if only and k not in only: continue
-        if a.get("from"): continue    # built from another asset in cut(): no image is paid for
+        if a.get("from") or a.get("logo"): continue    # built in cut(): no image is paid for
         p = prompt_of(d["style"], a, d.get("palette", "")); h = hashlib.sha1(f"{p}|{a.get('w')}|{a.get('h')}".encode()).hexdigest()[:12]
         if os.path.exists(f"{RAW}/{k}.jpg") and mf.get(k, {}).get("key") == h and k not in only: continue
         todo.append((k, a, p, h))
@@ -167,10 +170,9 @@ def gen(only, allow):
         err = ""
         for _ in range(2):   # paid call: one retry, on an API error only
             try:
-                if prov == "openai":
-                    open(f"{RAW}/{k}.jpg", "wb").write(base64.b64decode(post_openai(p, a.get("w", 1024), a.get("h", 1024), a.get("quality", OPENAI_QUALITY))))   # png bytes; readers go by content
-                else:
-                    open(f"{RAW}/{k}.jpg", "wb").write(base64.b64decode(post(body)))
+                # decode first: a failed call must not truncate the image already on disk
+                data = base64.b64decode(post_openai(p, a.get("w", 1024), a.get("h", 1024), a.get("quality", OPENAI_QUALITY)) if prov == "openai" else post(body))
+                open(f"{RAW}/{k}.jpg", "wb").write(data)   # openai returns png bytes; readers go by content
                 return k, h, p, "ok"
             except Exception as e:  # noqa: BLE001
                 err = str(e)[:200]; time.sleep(4)
@@ -261,10 +263,12 @@ def cut(approve=False):
     rev = json.load(open(REVIEW, encoding="utf-8")) if os.path.exists(REVIEW) else {}
     for k, a in d["assets"].items():
         if a.get("from"): _mark(k, a)
-    missing = [k for k, a in d["assets"].items() if not a.get("from") and str(rev.get(k, "")).lower() != "ok"]
+    missing = [k for k, a in d["assets"].items() if not (a.get("from") or a.get("logo")) and str(rev.get(k, "")).lower() != "ok"]
     if missing: raise SystemExit(f"!! not reviewed or rejected, so not extracted: {missing} -- every image needs one human check ({REVIEW})")
     bad = 0
     for k, a in d["assets"].items():
+        if a.get("logo"):
+            __import__("shutil").copy(a["logo"], f"{OUT}/{k}.png"); print(f"  {k}.png (real mark)"); continue
         im = np.asarray(Image.open(f"{RAW}/{k}.jpg").convert("RGB")).astype(float) / 255
         H, W = im.shape[:2]
         m_ = a.get("cut", "luma")
