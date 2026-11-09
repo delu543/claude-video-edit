@@ -26,13 +26,19 @@ Run inside the project dir, after spec.py is drafted and before make.sh. The sho
   (add "name:cut": "ok" to art/review.json after looking; dark areas lost -> "cut": "lift" and cut again; parts need luma)
   "$FT_PY" -I art_assets.py cut --approve    # only now can stage layers use the assets
 
-The key comes from MINIMAX_API_KEY, or the file named by MINIMAX_ENV_FILE, or ~/.config/minimax/api_key.env; it is never printed."""
+v2.10: per asset "style" (dark_3d, comic, ivory_chalk, light_chalk) and "provider" (minimax, openai: gpt-image-2), one list-level "palette" that ties
+the styles together, "person" (a real person, comic style only), and "from" + "marks" (a real logo composited onto an asset already generated, in perspective, at no cost).
+
+Keys: MINIMAX_API_KEY, MINIMAX_ENV_FILE or ~/.config/minimax/api_key.env; OPENAI_API_KEY, OPENAI_ENV_FILE or ~/.config/openai/api_key.env. Never printed."""
 import base64, hashlib, json, os, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 LIST, RAW, REVIEW, OUT, MF = "art_list.json", "art/raw", "art/review.json", "hf/assets/art", "art/manifest.json"
 PRICE = 0.0035                  # USD per image, MiniMax image-01 list price (check the pricing page if it matters)
-MAX_IMAGES, MAX_COST = 15, 0.15 # per film; more needs --allow N and a stated reason
+PRICES = {"minimax": PRICE, "openai": 0.053}   # openai: gpt-image-2 medium, 1024 px, about 1756 output image tokens (measured 2026-11-08)
+MAX_IMAGES, MAX_COST, MAX_COST_OPENAI = 15, 0.15, 0.60 # per film; more needs --allow N and a stated reason
+OPENAI_MODEL, OPENAI_QUALITY = "gpt-image-2", "medium"
+COMIC = ("comic",)              # the only styles a real, named person may be drawn in (a drawing, never a passable photo)
 HOST = os.environ.get("MINIMAX_HOST", "https://api.minimax.io")
 NOPE = ("portrait of", "photo of", "photograph", "news", "newspaper", "president", "ceo ", "real person", "documentary")
 
@@ -45,6 +51,13 @@ STYLES = {
     "light_chalk": ("A simple, elegant hand-drawn chalk sketch on a pure black chalkboard. ",
                     " One isolated subject and nothing else. A few confident off-white chalk lines, light loose hatching only in the shadows, visible chalk "
                     "grain, a quiet thoughtful editorial sketch. The background is pure solid black everywhere: no paper texture, no vignette, no frame."),
+    # a film's own palette is passed as {palette}; these two carry no fixed colours (v2.10: the look follows the film's subject)
+    "dark_3d":     ("Premium modern 3D render, a high-end tech keynote visual. ",
+                    " One isolated subject and nothing else in the frame, large in the frame, ultra clean, cinematic rim light, crisp edges. Colours: {palette}. "
+                    "Plain solid near-black background everywhere: no floor, no reflection pool, no vignette, no frame."),
+    "comic":       ("Bold modern editorial comic illustration, not vintage and not engraving, clean confident ink outlines, flat cel shading. ",
+                    " The whole figure, one isolated subject and nothing else in the frame, expressive and full of character. Colours: only {palette}. "
+                    "Plain solid near-black background everywhere: no ground, no speed lines, no frame."),
 }
 TAIL = " No text, no letters, no numbers, no symbols, no logos, no signature."
 
@@ -53,19 +66,36 @@ def load():
     return json.load(open(LIST, encoding="utf-8"))
 
 
-def prompt_of(style, a):
+def prompt_of(style, a, palette=""):
+    style = a.get("style", style)     # a film may use up to three languages, chosen by what each passage is doing
     pre, post = STYLES[style]
+    if "{palette}" in post: return pre + a["prompt"].strip() + "." + post.replace("{palette}", palette or "ink black, deep green, off-white") + TAIL
     gold = f" A single small touch of warm old gold on {a['gold']}, everything else ivory." if a.get("gold") else " Ivory only."
     return pre + a["prompt"].strip() + gold + post + TAIL
+
+
+def provider_of(d, a):
+    return a.get("provider", d.get("provider", "minimax"))
 
 
 def check(d, n_new=None, allow=0):
     """the rules that hold before anything is paid for"""
     errs = []
-    if d.get("style") not in STYLES: errs.append(f"style must be exactly one of {list(STYLES)} (one film, one art language)")
+    if d.get("style") not in STYLES: errs.append(f"style must be one of {list(STYLES)}")
     A = d.get("assets", {})
+    langs = {a.get("style", d.get("style")) for a in A.values() if not a.get("from")}
+    if len(langs) > 3: errs.append(f"{sorted(langs)}: at most three art languages in one film, tied together by one palette")
+    if len(langs) > 1 and not d.get("palette"): errs.append("several art languages need one shared \"palette\" to hold them together")
     for k, a in A.items():
         if "__" in k: errs.append(f"{k}: '__' is reserved for parts")
+        if a.get("from"):
+            if a["from"] not in A or A[a["from"]].get("from"): errs.append(f"{k}: from must name a generated asset in this list")
+            for f in ("line", "why"):
+                if not str(a.get(f, "")).strip(): errs.append(f"{k}: needs '{f}'")
+            continue
+        if a.get("person") and a.get("style", d.get("style")) not in COMIC:
+            errs.append(f"{k}: a real person ({a['person']}) may only be drawn in {COMIC}, never as a passable photograph")
+        if a.get("provider", d.get("provider", "minimax")) not in PRICES: errs.append(f"{k}: provider must be one of {list(PRICES)}")
         for f in ("line", "why", "prompt"):
             if not str(a.get(f, "")).strip(): errs.append(f"{k}: needs '{f}' (every asset explains a specific sentence)")
         low = a.get("prompt", "").lower()
@@ -73,10 +103,13 @@ def check(d, n_new=None, allow=0):
         if hit: errs.append(f"{k}: prompt mentions {hit}: generated art is for ideas only, never for real people, events, news or evidence")
         if a.get("cut", "luma") not in ("luma", "lift"): errs.append(f"{k}: cut must be luma or lift")
         if a.get("cut") == "lift" and a.get("parts"): errs.append(f"{k}: parts are split by source pixels, which needs \"cut\": \"luma\"")
-    n = len(A) if n_new is None else n_new
-    cap = max(MAX_IMAGES, allow)
+    new = list(A) if n_new is None else n_new
+    new = [k for k in new if not A[k].get("from")]
+    n = len(new); cap = max(MAX_IMAGES, allow)
+    cost = sum(PRICES.get(provider_of(d, A[k]), PRICE) for k in new)
+    limit = MAX_COST_OPENAI if any(provider_of(d, A[k]) == "openai" for k in new) else MAX_COST
     if n > cap: errs.append(f"{n} images is over the {MAX_IMAGES}-image budget: cut the list, or pass --allow {n} and state why")
-    if n * PRICE > max(MAX_COST, allow * PRICE): errs.append(f"${n * PRICE:.3f} is over the ${MAX_COST} budget")
+    if cost > max(limit, allow * max(PRICES.values())): errs.append(f"${cost:.3f} is over the ${limit} budget")
     return errs
 
 
@@ -86,6 +119,22 @@ def key():
     for line in open(env, encoding="utf-8"):
         if line.strip().startswith("MINIMAX_API_KEY"): return line.split("=", 1)[1].strip().strip('"').strip("'")
     raise SystemExit("MINIMAX_API_KEY not found (see the top of art_assets.py)")
+
+
+def openai_key():
+    if os.environ.get("OPENAI_API_KEY"): return os.environ["OPENAI_API_KEY"]
+    env = os.environ.get("OPENAI_ENV_FILE", os.path.expanduser("~/.config/openai/api_key.env"))
+    for line in open(env, encoding="utf-8"):
+        if line.strip().startswith("OPENAI_API_KEY"): return line.split("=", 1)[1].strip().strip('"').strip("'")
+    raise SystemExit("OPENAI_API_KEY not found (env, OPENAI_ENV_FILE, or ~/.config/openai/api_key.env)")
+
+
+def post_openai(prompt, w, h, quality):
+    body = {"model": OPENAI_MODEL, "prompt": prompt, "size": f"{w}x{h}", "quality": quality, "n": 1}
+    req = urllib.request.Request("https://api.openai.com/v1/images/generations", data=json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + openai_key(), "Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=280) as r: out = json.loads(r.read())
+    return out["data"][0]["b64_json"]
 
 
 def post(body):
@@ -103,20 +152,25 @@ def gen(only, allow):
     todo = []
     for k, a in d["assets"].items():
         if only and k not in only: continue
-        p = prompt_of(d["style"], a); h = hashlib.sha1(f"{p}|{a.get('w')}|{a.get('h')}".encode()).hexdigest()[:12]
+        if a.get("from"): continue    # built from another asset in cut(): no image is paid for
+        p = prompt_of(d["style"], a, d.get("palette", "")); h = hashlib.sha1(f"{p}|{a.get('w')}|{a.get('h')}".encode()).hexdigest()[:12]
         if os.path.exists(f"{RAW}/{k}.jpg") and mf.get(k, {}).get("key") == h and k not in only: continue
         todo.append((k, a, p, h))
-    errs = check(d, len(todo), allow)
+    errs = check(d, [t[0] for t in todo], allow)
     if errs: raise SystemExit("\n".join("!! " + e for e in errs))
-    print(f"{len(todo)} image(s), about ${len(todo) * PRICE:.3f}")
+    print(f"{len(todo)} image(s), about ${sum(PRICES[provider_of(d, t[1])] for t in todo):.3f}")
 
     def one(it):
         k, a, p, h = it
+        prov = provider_of(d, a)
         body = {"model": "image-01", "prompt": p, "response_format": "base64", "n": 1, "prompt_optimizer": False, "width": a.get("w", 1024), "height": a.get("h", 1024)}
         err = ""
         for _ in range(2):   # paid call: one retry, on an API error only
             try:
-                open(f"{RAW}/{k}.jpg", "wb").write(base64.b64decode(post(body)))
+                if prov == "openai":
+                    open(f"{RAW}/{k}.jpg", "wb").write(base64.b64decode(post_openai(p, a.get("w", 1024), a.get("h", 1024), a.get("quality", OPENAI_QUALITY))))   # png bytes; readers go by content
+                else:
+                    open(f"{RAW}/{k}.jpg", "wb").write(base64.b64decode(post(body)))
                 return k, h, p, "ok"
             except Exception as e:  # noqa: BLE001
                 err = str(e)[:200]; time.sleep(4)
@@ -124,7 +178,7 @@ def gen(only, allow):
     with ThreadPoolExecutor(3) as ex: res = list(ex.map(one, todo))
     for k, h, p, st in res:
         print(" ", k, st)
-        if st == "ok": mf[k] = dict(key=h, prompt=p, model="image-01", generated=time.strftime("%Y-%m-%d %H:%M"))
+        if st == "ok": mf[k] = dict(key=h, prompt=p, model=(OPENAI_MODEL if provider_of(d, d["assets"][k]) == "openai" else "image-01"), generated=time.strftime("%Y-%m-%d %H:%M"))
     json.dump(mf, open(MF, "w"), ensure_ascii=False, indent=1)
     print("next: sheet, look at every image once, write", REVIEW, "(regenerate only clear rejects, never for taste)")
 
@@ -166,6 +220,25 @@ def _lift(k):
     return Image.open(f"{OUT}/{k}.png").size
 
 
+def _mark(k, a):
+    """a real brand mark placed on a generated object: the models only invent logos, so the real file is composited.
+    asset: {"from": "ballot", "marks": [{"src": "art/marks/nvidia.png", "quad": [[x,y] TL, TR, BR, BL], "o": 1}]}, source px."""
+    import numpy as np
+    from PIL import Image
+    im = Image.open(f"{RAW}/{a['from']}.jpg").convert("RGB")
+    for m in a.get("marks", []):
+        logo = Image.open(m["src"]).convert("RGBA"); w, h = logo.size
+        q = m["quad"]; src = [(0, 0), (w, 0), (w, h), (0, h)]
+        A_ = []; B_ = []
+        for (X, Y), (u, v) in zip(q, src):
+            A_ += [[X, Y, 1, 0, 0, 0, -u * X, -u * Y], [0, 0, 0, X, Y, 1, -v * X, -v * Y]]; B_ += [u, v]
+        co = np.linalg.solve(np.array(A_, float), np.array(B_, float))
+        lay = logo.transform(im.size, Image.PERSPECTIVE, tuple(co), Image.BICUBIC)
+        if m.get("o", 1) < 1: lay.putalpha(lay.getchannel("A").point(lambda v: int(v * m["o"])))
+        im.paste(lay, (0, 0), lay)
+    im.save(f"{RAW}/{k}.jpg", quality=96)
+
+
 def _save(im, a, box, path):
     import numpy as np
     from PIL import Image
@@ -186,7 +259,9 @@ def cut(approve=False):
     from PIL import Image
     d = load(); os.makedirs(OUT, exist_ok=True)
     rev = json.load(open(REVIEW, encoding="utf-8")) if os.path.exists(REVIEW) else {}
-    missing = [k for k in d["assets"] if str(rev.get(k, "")).lower() != "ok"]
+    for k, a in d["assets"].items():
+        if a.get("from"): _mark(k, a)
+    missing = [k for k, a in d["assets"].items() if not a.get("from") and str(rev.get(k, "")).lower() != "ok"]
     if missing: raise SystemExit(f"!! not reviewed or rejected, so not extracted: {missing} -- every image needs one human check ({REVIEW})")
     bad = 0
     for k, a in d["assets"].items():

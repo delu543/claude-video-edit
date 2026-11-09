@@ -92,6 +92,8 @@ else print "  not signed in: run  NODE_USE_ENV_PROXY=1 npx hyperframes auth logi
 step "MiniMax key for optional concept art (art_assets.py)"
 if [[ -n "${MINIMAX_API_KEY:-}" ]] || grep -q "^MINIMAX_API_KEY" "${MINIMAX_ENV_FILE:-$HOME/.config/minimax/api_key.env}" 2>/dev/null; then ok "key found"
 else print "  no key (optional): set MINIMAX_API_KEY or MINIMAX_ENV_FILE to use art_assets.py; everything else works without it"; fi
+if [[ -n "${OPENAI_API_KEY:-}" ]] || grep -q "^OPENAI_API_KEY" "${OPENAI_ENV_FILE:-$HOME/.config/openai/api_key.env}" 2>/dev/null; then ok "OpenAI image key"
+else print "  no OpenAI key (optional): set OPENAI_API_KEY or OPENAI_ENV_FILE for hero subjects in art_assets.py (provider: openai)"; fi
 
 print ""
 (( MISSING == 0 )) && print -P "%F{green}All set.%f" || print -P "%F{yellow}$MISSING item(s) missing.%f Re-run without --check to install, or follow the hints above."

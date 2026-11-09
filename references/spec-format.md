@@ -160,3 +160,12 @@ Assets come from `art_assets.py` (`hf/assets/art/<name>.png`, parts `<name>__<pa
 Moving parts are ordinary `moves`: `(131.3, "beam", dict(rot=-7, transformOrigin="'204.6px 32.5px'", dur=.8, ease="power2.out"))`. Things that rest on a moving part get the same `y` move. A layer added while its parent is displaced is placed at the displaced position and moved back with it. List layers back to front (the beam before the stand).
 
 The first `art` layer must land at least 0.6 s after a layout change, and a headline keeps 36 px from an art layer (the build reports both).
+
+
+## v2.10: a film's own colours, several art languages, real logos
+
+`PALETTE = dict(accent=, hi=, light=, dark=, on_accent=, ground_top=, ground_bottom=)` in spec.py replaces the gold family and the ground everywhere (cards, chalk, highlights). Without it the channel gold stays.
+
+`art_list.json` additions: list-level `"palette"` (words) and `"provider"`; per asset `"style": "dark_3d" | "comic" | "ivory_chalk" | "light_chalk"`, `"provider": "openai" | "minimax"`, `"person": "<name>"` (only allowed with `comic`). A real logo goes on a generated object without paying again: `"box_brand": {"from": "box", "line": ..., "why": ..., "cut": "lift", "marks": [{"src": "art/marks/logo.png", "quad": [[x,y] TL, TR, BR, BL]}]}` (source pixels).
+
+Stage `art` layers float gently by default (`float=False` for parts of one object and things resting on them). `on="<layer id>"` marks a designed contact, otherwise overlapping pictures are reported. Layer ids `w` and `dr` are reserved.

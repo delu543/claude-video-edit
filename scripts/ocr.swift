@@ -25,7 +25,8 @@ for ph in phrases {
     var found: Range<String.Index>? = nil
     while k >= 3 {
       let pre = String(rest.prefix(k))
-      if let r = line.range(of: pre) { found = r; break }
+      // a continuation can only be the start of the next line (a looser match lands on the same words elsewhere)
+      if let r = line.range(of: pre), boxes.isEmpty || r.lowerBound == line.startIndex { found = r; break }
       // allow the line to hold the head of the phrase only at its end
       k -= 1
     }
@@ -33,7 +34,8 @@ for ph in phrases {
     if boxes.isEmpty == false || r.upperBound == line.endIndex || k == rest.count {
       if let bb = try? cand.boundingBox(for: r)?.boundingBox {
         boxes.append([bb.minX * W, (1 - bb.maxY) * H, bb.width * W, bb.height * H])
-        rest = String(rest.dropFirst(k))
+        // English wraps at a space: without trimming it, the next line never matched and only line 1 was highlighted
+        rest = String(rest.dropFirst(k)).trimmingCharacters(in: .whitespaces)
       }
     }
   }

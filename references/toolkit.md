@@ -230,3 +230,8 @@ Golden 3 s: one focal headline at frame 0 that also names the topic, camera alre
 ## v2.9 generated concept art (optional layer)
 
 When a sentence names a concept, relation or metaphor that deserves visual weight (a balance, a row of replaceable people, a road, a door, a lever), use an isolated generated subject in the film's single art language, cut out and split into moving parts, as `art=` stage layers. The drawing brings weight; the motion carries the meaning, on the words (the beam tilts on "没给你的", the coin lands on "补给你"). Keep the hand-coded chalk for annotation: arrows, underlines, circles, charts. Real people, events, evidence: real material only (requirements section 17).
+
+
+## v2.10 assets follow the subject
+
+Choose per passage: fact or named entity = the real thing, cut out and graded, or a generated object carrying the real logo; reasoning and metaphor = clean dark 3D subjects; subjective feeling = a comic character with a real expression. One palette holds them together. A metaphor with several parts is laid out in clear bands (headline / subject / a dividing line / what lies below it), and it acts out the sentence on the words.

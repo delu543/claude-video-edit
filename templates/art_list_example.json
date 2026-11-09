@@ -5,12 +5,82 @@
    "line": "哪怕公司没给你，市场也会早晚补给你",
    "why": "一个差距被补平的关系",
    "prompt": "An antique balance scale on a central post, perfectly level, one round shallow pan hanging on thin chains from each end",
-   "w": 1536, "h": 1024, "cut": "luma", "lo": 0.10, "hi": 0.30,
+   "w": 1536,
+   "h": 1024,
+   "cut": "luma",
+   "lo": 0.1,
+   "hi": 0.3,
    "parts": {
-    "beam":  {"box": [280, 195, 1262, 332], "erase": [[705, 0, 838, 9999]]},
-    "stand": {"box": [630, 115, 915, 895], "erase": [[0, 0, 693, 345], [850, 0, 9999, 345]]},
-    "pan_l": {"box": [130, 322, 560, 890], "erase": [[0, 0, 9999, 327]]},
-    "pan_r": {"box": [1005, 322, 1435, 890], "erase": [[0, 0, 9999, 327]]}
+    "beam": {
+     "box": [
+      280,
+      195,
+      1262,
+      332
+     ],
+     "erase": [
+      [
+       705,
+       0,
+       838,
+       9999
+      ]
+     ]
+    },
+    "stand": {
+     "box": [
+      630,
+      115,
+      915,
+      895
+     ],
+     "erase": [
+      [
+       0,
+       0,
+       693,
+       345
+      ],
+      [
+       850,
+       0,
+       9999,
+       345
+      ]
+     ]
+    },
+    "pan_l": {
+     "box": [
+      130,
+      322,
+      560,
+      890
+     ],
+     "erase": [
+      [
+       0,
+       0,
+       9999,
+       327
+      ]
+     ]
+    },
+    "pan_r": {
+     "box": [
+      1005,
+      322,
+      1435,
+      890
+     ],
+     "erase": [
+      [
+       0,
+       0,
+       9999,
+       327
+      ]
+     ]
+    }
    }
   },
   "worker": {
@@ -25,6 +95,45 @@
    "prompt": "A tall neat stack of old round coins seen from the side",
    "gold": "the coin edges",
    "cut": "lift"
+  },
+  "box": {
+   "line": "短期看的是情绪",
+   "why": "一个通用比喻物件（dark_3d，主体用 openai）",
+   "prompt": "A sleek matte black box at a three-quarter angle with a narrow glowing slot in its top, the whole box",
+   "style": "dark_3d",
+   "provider": "openai",
+   "cut": "lift"
+  },
+  "box_brand": {
+   "from": "box",
+   "line": "口播点名那家公司时",
+   "why": "同一物件合成真实图标，不额外付费",
+   "cut": "lift",
+   "marks": [
+    {
+     "src": "art/marks/logo.png",
+     "quad": [
+      [
+       400,
+       150
+      ],
+      [
+       600,
+       130
+      ],
+      [
+       610,
+       240
+      ],
+      [
+       410,
+       260
+      ]
+     ]
+    }
+   ]
   }
- }
+ },
+ "palette": "matte black, deep ink green, acid green used only as thin emissive light, off-white",
+ "provider": "minimax"
 }

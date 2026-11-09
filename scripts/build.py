@@ -10,6 +10,17 @@ import spec
 
 HF = os.path.join(ROOT, "hf")
 EDITORIAL_ACCENT = "#F0B44C"   # the channel's one accent (gold) in the editorial package
+def palette(text):
+    """v2.10: a film's own colours (spec.PALETTE), when its subject calls for them. Layout, type and motion are unchanged.
+    accent / hi / light / dark replace the gold family; ground_top / ground_bottom the near-black ground; on_accent is the ink on accent fills."""
+    P = getattr(spec, "PALETTE", None)
+    if not P: return text
+    rgb = lambda h: f"{int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)}"
+    swaps = {"#F0B44C": P["accent"], "#F7BF5A": P["hi"], "#FFD58A": P["hi"], "#FFE7B0": P["light"], "#FFE3A6": P["light"], "#C98A22": P["dark"], "#B97C1B": P["dark"], "#B9831F": P["dark"],
+             "#A8731A": P["dark"], "#1A1206": P.get("on_accent", "#0A1405"), "#141416": P.get("ground_top", "#141416"), "#0A0A0B": P.get("ground_bottom", "#0A0A0B"),
+             "#F5BC55": P["hi"], "240,180,76": rgb(P["accent"]), "255,200,80": rgb(P["hi"]), "255,240,214": rgb(P["light"]), "255,232,190": rgb(P["light"])}
+    for k, v in swaps.items(): text = text.replace(k, v)
+    return text
 def style(name):
     """project override first (styles/<name>), else the skill default; accent recoloured by spec.THEME"""
     p = os.path.join(ROOT, "styles", name)
@@ -20,7 +31,7 @@ def style(name):
         css = css.replace("#D4FF3A", acc).replace("212,255,58", f"{r},{g},{b}")
         hx = lambda k: "#%02X%02X%02X" % tuple(round(v + (255 - v) * k) if k > 0 else round(v * (1 + k)) for v in (r, g, b))
         css = css.replace("#F4FFC4", hx(0.72)).replace("#9DC21A", hx(-0.28))   # light / dark stops of the accent gradients
-    return css
+    return palette(css)
 DUR = round(sum(b - a for a, b in K) - 0.02, 2)
 # v2.8: a film may hold a few silent seconds after the last word (music only) so an end card -- the structured
 # recap viewers save -- can be read and screenshot. spec.END_TAIL seconds; FILM is the full length.
@@ -29,7 +40,7 @@ FILM = round(DUR + END_TAIL, 2)
 _m = m
 def m(t): return min(DUR, _m(t))   # a closing card may say t1=9999 ("to the end"); never run past the film
 LIME, RED, INK, PAPER = "#D4FF3A", "#FF5A3C", "#0B0C0F", "#F5F3EE"
-LIME = (getattr(spec, "THEME", {}) or {}).get("accent") or ("#F0B44C" if (getattr(spec, "STYLE", {}) or {}).get("package", "editorial") == "editorial" else LIME)   # JS highlights follow the accent
+LIME = (getattr(spec, "PALETTE", None) or {}).get("accent") or (getattr(spec, "THEME", {}) or {}).get("accent") or ("#F0B44C" if (getattr(spec, "STYLE", {}) or {}).get("package", "editorial") == "editorial" else LIME)   # JS highlights follow the accent
 
 def r2(x): return round(x, 3)
 def ease_io(u): return 4 * u ** 3 if u < .5 else 1 - (-2 * u + 2) ** 3 / 2
@@ -512,7 +523,7 @@ def build_hook_ed(c, cd):
     md = mode_at(a + 0.01)
     lay = cd.get("layout") or hook_layout(cd["rows"])
     tx = [r for r in cd["rows"] if "text" in r]
-    W_ = SAFE["right"] - SAFE["left"] - 10
+    W_ = SAFE["right"] - SAFE["left"] - 44   # v2.10: room for the slow camera push and the headline's own side bearing
     rows, extra_js = [], []
     if lay == "punch":
         rid = c.uid("hr"); rows.append(f'<i id="{rid}" class="hd-bar"></i>')
@@ -570,7 +581,7 @@ def build_hook(c, cd):
             row_in(c, rid, m(r["t"]), "stamp")
         else:
             # one line, never a stranded last glyph: shrink long lines to fit the 900 px card (86 px max)
-            fs, body = fit_text(r["text"], SAFE["right"] - SAFE["left"] - 10, 86, "hook")
+            fs, body = fit_text(r["text"], SAFE["right"] - SAFE["left"] - 44, 86, "hook")
             rows.append(f'<div id="{rid}" class="hookline" style="font-size:{fs}px">{body}</div>')
             row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.18, 0.05)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook", w=SAFE["right"] - SAFE["left"])
@@ -730,7 +741,7 @@ def build_question2(c, cd):
     t, s = cd["lead"]
     rid = c.uid("ql"); rows.append(f'<div class="leadw"><div id="{rid}" class="lead"><i></i><span>{html.escape(s)}</span><i></i></div></div>'); row_in(c, rid, m(t))
     for t, s in cd["q"]:
-        rid = c.uid("qq"); fs, body = fit_text(s, SAFE["right"] - SAFE["left"] - 10, 96, "q2"); screen_text(m(t), b, s); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
+        rid = c.uid("qq"); fs, body = fit_text(s, SAFE["right"] - SAFE["left"] - 44, 96, "q2"); screen_text(m(t), b, s); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
         sfx(m(t), "ping", 0.3)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook q2c", w=SAFE["right"] - SAFE["left"])
 
@@ -980,7 +991,7 @@ BAND = {"GFX": (500, 680), "FULL": (0, 1920), "PIP_TL": (600, 600), "PIP_TR": (6
 if EDITORIAL:   # footage windows grow into the frame plan above (avatar 280-560, window 620-1300, caption 1360)
     BAND.update(GFX=(560, 720), **{md: (ZONES[md][0], ZONES[md][1] - ZONES[md][0]) for md in ("AVATAR", "PIP_TL", "PIP_TR", "PIP_BL", "PIP_BR")})
 
-def fit_title(t, cap=140, width=780):
+def fit_title(t, cap=140, width=740):
     """font size so a .tc-t line (letter-spacing .12em) fits inside the frame"""
     n = len(re.sub(r"[\[\]{}]", "", t))
     return min(cap, int(width / max(1, n * 1.12)))
@@ -1109,8 +1120,12 @@ def build_number(c, cd):
             cols.append(f'<span class="nb-col"><span class="nb-strip" data-d="{ch}">{strip}</span></span>')
         else:
             cols.append(f'<span class="nb-sym">{html.escape(ch)}</span>')
+    # v2.10: value and unit always stay on one line inside the safe width (x 150-930): the size gives way, the unit never wraps
+    _nb_u = 12 + len(cd.get("unit", "")) * 76
+    _nb_f = (690 - _nb_u) / (max(1, len(cd["value"]) + len(cd.get("prefix", ""))) * .713)   # digits measure .713 em in the real player
+    nb_style = f' style="font-size:{_nb_f:.0f}px !important"' if _nb_f < 220 else ""
     inner = (f'<div class="nb-l">{html.escape(cd.get("label", ""))}</div>'
-             f'<div class="nb-v">{html.escape(cd.get("prefix", ""))}<span class="nb-digits">{"".join(cols)}</span><span class="nb-u">{html.escape(cd.get("unit", ""))}</span></div>'
+             f'<div class="nb-v"{nb_style}>{html.escape(cd.get("prefix", ""))}<span class="nb-digits">{"".join(cols)}</span><span class="nb-u">{html.escape(cd.get("unit", ""))}</span></div>'
              f'<div class="nb-e">{html.escape(cd.get("en", ""))}</div>')
     if cd.get("items"):   # v2.8 roadmap: name what is coming, so the structure is clear from the start
         rm = c.uid("rm")
@@ -1676,7 +1691,7 @@ def cap_html(caps):
     kw = sorted(spec.KEYWORDS, key=len, reverse=True)
     rows, js = [], []
     for i, (txt, a, b) in enumerate(caps):
-        md = mode_at(a + 0.05)
+        md = mode_at(a + 0.25)      # a layout change in the caption's first moments: it is born on the new line
         top = CAP_TOP[md]
         marked = txt
         spans = []
@@ -1695,6 +1710,10 @@ def cap_html(caps):
             js.append(f"tl.fromTo('#{cid} .ct',{{opacity:0,y:14,scale:1.06,filter:'blur(6px)'}},{{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.22,ease:'back.out(2)'}},{r2(a)});")
         else:
             js.append(f"tl.fromTo('#{cid} .ct',{{opacity:0,y:14,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.16,ease:'power2.out'}},{r2(a)});")
+        # v2.10: a caption that outlives a layout change moves to the new caption line with it, instead of sitting on the portrait
+        for T_, md_ in MODES[1:]:
+            if a + .25 <= T_ < b - .05 and CAP_TOP[md_] != top:
+                js.append(f"tl.set('#{cid} .ct',{{y:{CAP_TOP[md_] - top}}},{r2(T_)});")
         js.append(f"tl.set('#{cid} .ct',{{opacity:0,visibility:'hidden'}},{r2(b)});")
     doc = f"""<template id="captions-template">
 <style>

@@ -150,6 +150,9 @@ def build(c, cd, A):
     byid = {l["id"]: l for l in layers if "id" in l}
     geo = {}                    # id -> (x, y, w, h, z) in frame px
     parts = []
+    art_boxes = []
+    clash = {l["id"] for l in cd.get("layers", [])} & {"w", "dr"}   # the stage's own wrapper ids: a move on one of these moves the whole scene
+    if clash: raise SystemExit(f"!! stage @{cd['t0']}: layer id {sorted(clash)} is reserved -- rename it")
     # ---- ground: deepest layer, scaled so it still covers the region at its depth
     g = cd.get("ground", "glow")
     if g.startswith("photo:"):
@@ -190,6 +193,7 @@ def build(c, cd, A):
             if l.get("h") and "w" not in l: h = l["h"]; w = h * iw / ih
             elif not l.get("h"): h = w * ih / iw                  # both given: the asset is drawn at that size (a coin lying flat)
             inner = f'<img class="stg-art" src="assets/art/{l["art"]}.png" style="display:block;width:{w:.1f}px;height:{h:.1f}px;opacity:{l.get("o", 1)}" alt="">'
+            art_boxes.append((l["id"], l["art"].split("__")[0], l["x"] - w / 2, l["y"] - h / 2, l["x"] + w / 2, l["y"] + h / 2, l))
             if md != "GFX" and m(l["t"]) - a < 0.55:   # the layout morph takes 0.62 s: nothing arrives over the full-screen presenter
                 print(f"!! stage @{cd['t0']}: art '{l['art']}' lands {m(l['t']) - a:.2f}s after the layout change -- wait until it has settled (>= 0.6 s)")
         elif "photo" in l:
@@ -275,7 +279,7 @@ def build(c, cd, A):
             ICON_USED.add(l["icon"])
             tone = l.get("tone", "light")    # light | gold | dim
             gid = f"{el}-g"
-            stops = {"light": ("#FBFAF6", "#D9D6CF", "#9E9B94"), "gold": ("#FFE7B0", "#F0B44C", "#A8731A"), "dim": ("#5E5E64", "#47474C", "#333337")}[tone]
+            stops = {"light": ("#FBFAF6", "#D9D6CF", "#9E9B94"), "gold": (lambda P_: (P_["light"], P_["accent"], P_["dark"]) if P_ else ("#FFE7B0", "#F0B44C", "#A8731A"))(getattr(__import__("spec"), "PALETTE", None)), "dim": ("#5E5E64", "#47474C", "#333337")}[tone]
             glow = {"light": "rgba(255,244,222,.22)", "gold": "rgba(255,200,110,.35)", "dim": "rgba(0,0,0,0)"}[tone]
             flip = ' transform="scale(-1,1)" transform-origin="center"' if l.get("flip") else ""
             inner = ((f'<i class="stg-shadow" style="width:{w * .8:.0f}px;left:{w * .1:.0f}px;top:{h - 20:.0f}px"></i>' if l.get("floor", True) else "")
@@ -314,7 +318,7 @@ def build(c, cd, A):
                 A.sfx(m(l["t"]), "whoosh", 0.12, 0.05)
             elif "bubble" in l:
                 A.sfx(m(l["t"]), "pop", 0.22)
-            if ("cut" in l or "bubble" in l) and l.get("float", True):   # alive while it holds: a slow float
+            if ("cut" in l or "bubble" in l or "art" in l) and l.get("float", True):   # alive while it holds: a slow float (on the inner wrapper, so it adds to any moves)
                 d_ = 2.8; n_ = max(0, int((b - m(l["t"]) - 1.0) / d_))
                 if n_: js.append(f"tl.to('#{el}-d',{{y:-9,duration:{d_},ease:'sine.inOut',repeat:{n_},yoyo:true}},{r2(L(l['t']) + .9)});")
     # ---- actions and exits
@@ -398,6 +402,18 @@ def build(c, cd, A):
             if "ring" in o and o.get("stall", 1) <= .55 and o.get("start", -90) == 180: bh *= .5   # only its upper half is drawn
             if bx < tb[0] + tb[2] - 8 and tb[0] + 8 < bx + bw and by < tb[1] + tb[3] - 8 and tb[1] + 8 < by + bh:
                 print(f"!! stage @{cd['t0']}: text '{l['text']}' overlaps '{o['id']}' -- move one of them")
+    # v2.10: pictures do not pile on each other (the user: "所有素材都叠到一起了"). A designed contact says on="<layer>"; parts of one object are exempt.
+    gone_ = {oid: t_ for t_, oid in cd.get("out", [])}
+    for i_, A1 in enumerate(art_boxes):
+        for A2 in art_boxes[i_ + 1:]:
+            if A1[1] == A2[1] or A1[6].get("on") or A2[6].get("on"): continue
+            if gone_.get(A1[0], 1e9) <= A2[6]["t"] or gone_.get(A2[0], 1e9) <= A1[6]["t"]: continue
+            ix, iy = min(A1[4], A2[4]) - max(A1[2], A2[2]), min(A1[5], A2[5]) - max(A1[3], A2[3])
+            if ix > 0 and iy > 0 and ix * iy > .12 * min((A1[4] - A1[2]) * (A1[5] - A1[3]), (A2[4] - A2[2]) * (A2[5] - A2[3])):
+                print(f"!! stage @{cd['t0']}: pictures '{A1[0]}' and '{A2[0]}' pile on each other -- separate them, or mark a designed contact with on=")
+    # v2.10: a generated picture acts out the sentence; holding still under a float is not enough once a scene runs past 5 s
+    if art_boxes and b - a > 5 and not cd.get("moves"):
+        print(f"!! stage @{cd['t0']}: {r2(b - a)} s of pictures with no action -- give the subject a move on the words")
     # slow drift between camera moves keeps the scene breathing (never a frozen frame)
     seg = [(keys[i][0], keys[i + 1][0] if i + 1 < len(keys) else cd["t1"]) for i in range(len(keys))] or [(cd["t0"], cd["t1"])]
     for s0, s1 in seg:

@@ -47,7 +47,7 @@ function measure(cfg) {
   const box = r => { const [x0, y0] = P(r.left, r.top); const [x1, y1] = P(r.right, r.bottom); return [x0, y0, x1, y1]; };
   const effOpacity = el => { let o = 1; for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
       const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= parseFloat(cs.opacity); if (o < 0.05) return 0; } return o; };
-  const ignored = el => !!el.closest('[data-audit-ignore], .nchrome, .bv-cr, #bg, .gvig, .stg-gp, .pool, #dust, .nb-strip, .eb-xm');   // .eb-xm: the copy a strike-through slides away (the grey ghost stays and is measured)
+  const ignored = el => !!el.closest('[data-audit-ignore], .nchrome, .bv-cr, .md-cr, #bg, .gvig, .stg-gp, .pool, #dust, .nb-strip, .eb-xm');   // .eb-xm: the copy a strike-through slides away (the grey ghost stays and is measured)
   // what an element can actually show: its box cut by every overflow-hidden ancestor
   const insetOf = (a, cs) => { const mm = /inset\(([^)]*?)(?:\s+round[^)]*)?\)/.exec(cs.clipPath || ''); if (!mm) return null;
     const v = mm[1].trim().split(/\s+/).map(parseFloat); const [t, r, b2, l] = v.length === 1 ? [v[0], v[0], v[0], v[0]] : v.length === 2 ? [v[0], v[1], v[0], v[1]] : v.length === 3 ? [v[0], v[1], v[2], v[1]] : v;
