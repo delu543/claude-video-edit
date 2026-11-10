@@ -301,8 +301,12 @@ def build(c, cd, A):
             w, h = 1080, 1920; x, y = 540, 960
         geo[lid] = (x, y, w, h or 0, z)
         T0[lid] = l.get("t", cd["t0"])
+        # v2.13: a drawing appears the way it is drawn -- a soft-edged reveal that sweeps across it (sketch) or up it, course by course (build)
+        rv = {"sketch": "115deg", "build": "0deg"}.get(l.get("enter", ""))
+        mask = (f'--rv:140%;-webkit-mask-image:linear-gradient({rv},#000 calc(var(--rv) - 16%),rgba(0,0,0,.35) var(--rv),transparent calc(var(--rv) + 6%));'
+                f'mask-image:linear-gradient({rv},#000 calc(var(--rv) - 16%),rgba(0,0,0,.35) var(--rv),transparent calc(var(--rv) + 6%))') if rv else ""
         layer_html = (f'<div class="stg-l" style="left:{x}px;top:{y}px;transform:translate(-50%,-50%) translateZ({z}px)">'
-                      f'<div id="{el}-d" class="stg-d"><div id="{el}" class="stg-i">{inner}</div></div></div>')
+                      f'<div id="{el}-d" class="stg-d"><div id="{el}" class="stg-i" style="{mask}">{inner}</div></div></div>')
         if "text" in l and not l.get("world"):   # words stay in screen space: the camera never drags or scales them
             fixed.append(layer_html.replace(f"translateZ({z}px)", "translateZ(0px)"))
         else:
@@ -314,6 +318,8 @@ def build(c, cd, A):
         if "chalk" not in l and "ring" not in l:
             enter = l.get("enter", {"cut": "rise", "photo": "drop", "bubble": "pop", "coin": "fade", "flag": "rise", "icon": "rise"}.get(next((k for k in ("cut", "photo", "bubble", "coin", "flag", "icon") if k in l), ""), "fade"))
             js.append(f"tl.fromTo('#{el}',{_ENTER[enter]},{L(l['t'])});")
+            if enter in ("sketch", "build") and os.path.exists(os.path.join(A.HF, "assets", "sfx", "chalk.mp3")):   # only with the soft pack (sfx_pack.mjs)
+                A.sfx(m(l["t"]), "chalk", 0.6)
             if "cut" in l or "photo" in l:
                 A.sfx(m(l["t"]), "whoosh", 0.12, 0.05)
             elif "bubble" in l:
@@ -434,6 +440,8 @@ _ENTER = {
     "rise": "{opacity:0,y:70,scale:.94,filter:'blur(14px)'},{opacity:1,y:0,scale:1,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
     "drop": "{opacity:0,y:-90,rotation:-4,filter:'blur(10px)'},{opacity:1,y:0,rotation:0,filter:'blur(0px)',duration:.85,ease:'springSoft'}",
     "pop":  "{opacity:0,scale:.55,filter:'blur(8px)'},{opacity:1,scale:1,filter:'blur(0px)',duration:.7,ease:'springPunch'}",
+    "sketch": "{'--rv':'-30%',opacity:1},{'--rv':'140%',duration:1.3,ease:'power1.inOut'}",   # v2.13: drawn on, sweeping across
+    "build": "{'--rv':'-30%',opacity:1},{'--rv':'140%',duration:1.7,ease:'none'}",            # v2.13: built up from the bottom, steadily
     "settle": "{opacity:0,y:-34,filter:'blur(6px)'},{opacity:1,y:0,filter:'blur(0px)',duration:.6,ease:'springSoft'}",   # v2.9: a short landing that never reaches the words above
     "fade": "{opacity:0,y:18,filter:'blur(10px)'},{opacity:1,y:0,filter:'blur(0px)',duration:.7,ease:'power2.out'}",
     "left": "{opacity:0,x:-160,filter:'blur(12px)'},{opacity:1,x:0,filter:'blur(0px)',duration:.9,ease:'springSoft'}",
@@ -578,6 +586,9 @@ def op_shoulder(o, l, g):
     return "0 0"
 
 
+RC_MASK = ('--rv:140%;-webkit-mask-image:linear-gradient(115deg,#000 calc(var(--rv) - 16%),rgba(0,0,0,.35) var(--rv),transparent calc(var(--rv) + 6%));'
+           'mask-image:linear-gradient(115deg,#000 calc(var(--rv) - 16%),rgba(0,0,0,.35) var(--rv),transparent calc(var(--rv) + 6%))')
+
 def build_recap(c, cd, A):
     """v2.8 structured memory card at the end -- the thing viewers save.
     The user, 2026-11-07: "把能力提炼成一张清晰的结构化记忆卡……让观众一眼看清核心要点，感知到这段内容值得反复回看".
@@ -609,19 +620,29 @@ def build_recap(c, cd, A):
         fs = max(32, min(38, int((W - 200) / max(1.0, max(A.glyph_w(p) for _, p in parts) + 1.4))))
         ph = "".join(f'<div class="rc-pl"><em id="{iid}-{"eq" if j == 0 else "pl" + str(j)}" class="rc-op">{"=" if j == 0 else "+"}</em>'
                      f'<span id="{iid}-p{j}" class="rc-pt">{A.rich(p)}</span></div>' for j, (_, p) in enumerate(parts))
-        lst.append(f'<div id="{iid}" class="rc-it">'
-                    f'<div class="rc-h"><span class="rc-i">{esc(it.get("key", "abcd"[k]))}</span><b class="rc-n">{A.rich_chars(it["name"])}</b></div>'
-                    f'<div class="rc-p" style="font-size:{fs}px">{ph}</div></div>')
+        head_ = (f'<div class="rc-h"><span class="rc-i">{esc(it.get("key", "abcd"[k]))}</span><b class="rc-n">{A.rich_chars(it["name"])}</b></div>'
+                 f'<div class="rc-p" style="font-size:{fs}px">{ph}</div>')
         ti = L(it["t"])
+        if it.get("art"):
+            # v2.13 (the user, 2026-11-10, on the closing checklist: "可以稍微多一点美术素材 / 整体还是有些挤 / 不够有质感"):
+            # each step carries the film's own chalk drawing of it, drawn in as the step lands; picture left, words right
+            arts = it["art"] if isinstance(it["art"], (list, tuple)) else [it["art"]]
+            imgs = "".join(f'<img src="assets/art/{x}.png" alt="">' for x in arts)
+            lst.append(f'<div id="{iid}" class="rc-it rc-row"><div id="{iid}-ic" class="rc-ic n{len(arts)}" style="{RC_MASK}">{imgs}</div>'
+                       f'<div class="rc-tx">{head_}</div></div>')
+            js.append(f"tl.fromTo('#{iid}-ic',{{'--rv':'-30%',opacity:1}},{{'--rv':'140%',duration:1.1,ease:'power1.inOut'}},{r2(ti - .1)});")
+            if os.path.exists(os.path.join(A.HF, "assets", "sfx", "chalk.mp3")): A.sfx(m(it["t"]) - .1, "chalk", 0.45)
+        else:
+            lst.append(f'<div id="{iid}" class="rc-it">{head_}</div>')
         js.append(f"tl.fromTo('#{iid} .rc-i',{{opacity:0,scale:.6}},{{opacity:1,scale:1,duration:.45,ease:'back.out(2)'}},{ti});")
         js.append(f"tl.fromTo('#{iid} .rc-n .c',{{opacity:0,y:18,filter:'blur(6px)'}},{{opacity:1,y:0,filter:'blur(0px)',duration:.55,ease:'power2.out',stagger:.04}},{ti});")
-        A.sfx(m(it["t"]), "pop", 0.2)
+        if not it.get("art"): A.sfx(m(it["t"]), "pop", 0.2)
         js.append(f"tl.fromTo('#{iid}-eq',{{opacity:0,x:-10}},{{opacity:1,x:0,duration:.35,ease:'power2.out'}},{L(parts[0][0])});")
         for j, (tp, _) in enumerate(parts):
             if j: js.append(f"tl.fromTo('#{iid}-pl{j}',{{opacity:0,scale:.4}},{{opacity:1,scale:1,duration:.3,ease:'back.out(2.5)'}},{r2(L(tp) - .1)});")
             js.append(f"tl.fromTo('#{iid}-p{j}',{{opacity:0,x:16,filter:'blur(6px)'}},{{opacity:1,x:0,filter:'blur(0px)',duration:.5,ease:'power2.out'}},{L(tp)});")
         A.screen_text(m(it["t"]), b, it["name"] + "".join(p for _, p in parts))
-    rows.append('<div class="rc-list">' + "".join(lst) + '</div>')
+    rows.append(f'<div class="rc-list{" rc-rows" if any(it.get("art") for it in cd["items"]) else ""}">' + "".join(lst) + '</div>')
     if cd.get("lines"):
         ls = []
         for j, (tl_, s_) in enumerate(cd["lines"]):

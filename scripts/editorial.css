@@ -479,3 +479,45 @@ em.kw { position:relative; display:inline-block; font-style:normal; color:inheri
 .rc-q { margin-top:30px !important; font-size:32px !important; }
 .nb-u { white-space:nowrap; flex:0 0 auto; }   /* v2.10: a unit never breaks across lines */
 .stg-cr { left:auto; right:0; }   /* the credit stays under its own picture */
+
+/* ---- v2.13 news: the article is the card (one white sheet, soft depth, one quiet source line) ---- */
+.card.bare.news { padding:0; }
+.nw.nsheet { border-radius:30px !important; background:#fff; overflow:hidden;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 0 0 1px rgba(0,0,0,.04), 0 50px 90px -28px rgba(0,0,0,.75), 0 18px 36px rgba(0,0,0,.28) !important; }
+.nsheet .nchrome { height:76px !important; padding:0 30px !important; gap:14px !important; background:#fff !important; border-bottom:1px solid rgba(0,0,0,.07) !important; }
+.nsheet .nsrc { font:700 28px 'Noto Sans SC' !important; color:#1D1D1F !important; letter-spacing:-.01em; }
+.nsheet .ndate { font:500 24px 'Noto Sans SC' !important; color:#86868B !important; letter-spacing:0 !important; }
+.nsheet .ntag { margin-left:auto; font:500 22px 'Noto Sans SC' !important; color:#86868B !important; background:none !important;
+  border:1px solid rgba(0,0,0,.14); border-radius:999px !important; padding:3px 14px !important; }
+.nsheet .nfadet { position:absolute; left:0; right:0; top:0; height:58px; background:linear-gradient(180deg, #fff 28%, rgba(255,255,255,0)); z-index:1; }
+.nsheet .nfade { height:110px; z-index:1; }
+.nsheet .mark { background:rgba(255,204,64,.52) !important; border-radius:6px; }
+.card.news .nfacts { margin-top:30px; }
+
+/* ---- v2.13 board with ticks: one alignment axis and an even rhythm (the user, 2026-11-10: "这里的一些布局上的问题") ----
+   a left-aligned card keeps its ticks on the same left edge as the label and the lines below (they were centred, the rest
+   was not); a line after the ticks gets the same hairline and spacing as any other row instead of sitting under them;
+   the strike starts on the first glyph, it does not stick out past the axis */
+.card.eb:not(.ebc) .eb-chips { justify-content:flex-start !important; }
+.eb-chips + .eb-row { margin-top:18px; border-top:1px solid; border-image:linear-gradient(90deg, rgba(255,255,255,.14), rgba(255,255,255,0)) 1; }
+.eb-sk { left:-.04em !important; right:-.14em !important; }
+
+/* ---- v2.13 closing checklist with pictures: picture left, words right, room between steps, a little depth ---- */
+.rc-list.rc-rows { align-items:stretch; gap:0; margin-top:34px; width:780px; }
+.rc-list.rc-rows .rc-it.rc-row { display:flex; align-items:center; gap:34px; padding:30px 8px 30px 0 !important; position:relative; }
+.rc-list.rc-rows .rc-it.rc-row + .rc-it.rc-row::before { content:""; position:absolute; left:0; right:0; top:0; height:1px;
+  background:linear-gradient(90deg, rgba(240,180,76,0), rgba(240,180,76,.38) 30%, rgba(255,255,255,.10) 70%, rgba(255,255,255,0)); }
+.rc-ic { flex:0 0 210px; height:164px; display:flex; align-items:center; justify-content:center; gap:10px;
+  filter:drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
+.rc-ic img { display:block; max-height:164px; max-width:100%; object-fit:contain; min-width:0; }
+.rc-ic.n2 img:first-child { max-height:132px; flex:0 0 auto; } .rc-ic.n2 img:last-child { flex:1 1 0; max-height:108px; }
+.rc-tx { flex:1 1 auto; display:flex; flex-direction:column; align-items:flex-start; text-align:left; }
+.rc-list.rc-rows .rc-h { gap:14px; }
+.rc-list.rc-rows .rc-i { width:auto; font-size:42px !important; }
+.rc-list.rc-rows .rc-n { font-size:66px !important; line-height:1.12; }   /* above the 62 px caption: the step name leads */
+.rc-list.rc-rows .rc-p { align-items:flex-start; padding-left:0; margin-top:16px; gap:8px; }
+.rc-list.rc-rows .rc-pl { gap:12px; line-height:1.35; color:rgba(245,245,247,.82); }
+.rc:has(.rc-rows)::before { content:""; position:absolute; left:-140px; right:-140px; top:-90px; bottom:-90px; z-index:-1; pointer-events:none;
+  background:radial-gradient(60% 52% at 50% 46%, rgba(240,180,76,.075), rgba(240,180,76,0) 70%); }
+.rc:has(.rc-rows) .rc-ls { margin-top:44px !important; }
+.rc:has(.rc-rows) .rc-q { margin-top:34px !important; }

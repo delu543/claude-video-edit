@@ -519,7 +519,7 @@ def build_hook_ed(c, cd):
     md = mode_at(a + 0.01)
     lay = cd.get("layout") or hook_layout(cd["rows"])
     tx = [r for r in cd["rows"] if "text" in r]
-    W_ = SAFE["right"] - SAFE["left"] - 44   # v2.10: room for the slow camera push and the headline's own side bearing
+    W_ = SAFE["right"] - SAFE["left"] - 64   # v2.10: room for the slow camera push and the headline's own side bearing; v2.13: and the zone's 10 px shift to the left
     rows, extra_js = [], []
     if lay == "punch":
         rid = c.uid("hr"); rows.append(f'<i id="{rid}" class="hd-bar"></i>')
@@ -577,7 +577,7 @@ def build_hook(c, cd):
             row_in(c, rid, m(r["t"]), "stamp")
         else:
             # one line, never a stranded last glyph: shrink long lines to fit the 900 px card (86 px max)
-            fs, body = fit_text(r["text"], SAFE["right"] - SAFE["left"] - 44, 86, "hook")
+            fs, body = fit_text(r["text"], SAFE["right"] - SAFE["left"] - 64, 86, "hook")
             rows.append(f'<div id="{rid}" class="hookline" style="font-size:{fs}px">{body}</div>')
             row_in(c, rid, max(m(r["t"]), 0.0), "chars"); sfx(m(r["t"]), "whoosh", 0.18, 0.05)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook", w=SAFE["right"] - SAFE["left"])
@@ -587,10 +587,13 @@ NEWS = json.load(open(_np)) if os.path.exists(_np) else {}
 def build_news(c, cd):
     a, b = m(cd["t0"]), m(cd["t1"])
     n = NEWS[cd["id"]]
-    W = CARD_W - 40   # the screenshot follows the card: card (CARD_W + 20) minus its 30 px side padding
+    # v2.13 (editorial): the article is the card. One white sheet with soft depth and a single source line --
+    # the user, 2026-11-10: the dark frame + label + second header + black badge "机械感太强了，得有苹果那种质感"
+    W = CARD_W + 20 if EDITORIAL else CARD_W - 40
     md_n = mode_at(a + 0.01)
     H = {"PIP_BL": 620, "PIP_BR": 620, "FULL": 300}.get(md_n, 400)   # screenshot window per layout
     if md_n in ZONES: H = min(H, ZONES[md_n][1] - ZONES[md_n][0] - 200)   # v2.7.1: the whole card fits its zone
+    if EDITORIAL: H += 40   # no label row above the sheet
     facts = cd.get("facts") or []
     if facts: H -= 110   # v2.4: the fact line lives inside the card, the window gives it the room
     k = W / n["w"]   # css px of capture -> card px
@@ -613,7 +616,15 @@ def build_news(c, cd):
     src = html.escape(n["source"]); date = html.escape(n["date"])
     # the header stays one line inside the narrower safe-area card: a long source name gets a smaller size, not a wrap
     src_fs = max(18, min(26, int((W - 330) / max(1.0, glyph_w(n["source"]) * 1.0))))
-    inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>'
+    if EDITORIAL:
+        try:
+            y_, mo_, d_ = (int(x) for x in n["date"].split("-")); date = f"{y_} 年 {mo_} 月 {d_} 日"
+        except ValueError: pass
+        inner = (f'<div class="nw nsheet"><div class="nchrome"><span class="nsrc">{src}</span><span class="ndate">{date}</span><span class="ntag">原文</span></div>'
+                 f'<div class="nbody" style="height:{H}px"><div id="{cid}-pan" class="npan">'
+                 f'<img src="assets/news/{cd["id"]}.png" style="width:{W}px;height:{img_h:.0f}px" alt="">{"".join(marks)}</div>'
+                 f'<i class="nfadet"></i><i class="nfade"></i></div></div>')
+    else: inner = (f'<div class="lb"><i class="dot"></i>{html.escape(cd["label"])}</div>'
              f'<div class="nw"><div class="nchrome"><span class="nsrc" style="font-size:{src_fs}px">{src}</span><span class="ndate">{date}</span><span class="ntag">原文截图</span></div>'
              f'<div class="nbody" style="height:{H}px"><div id="{cid}-pan" class="npan">'
              f'<img src="assets/news/{cd["id"]}.png" style="width:{W}px;height:{img_h:.0f}px" alt="">{"".join(marks)}</div>'
@@ -626,8 +637,11 @@ def build_news(c, cd):
             c.js.append(f"tl.fromTo('#{fid}',{{opacity:0,y:14}},{{opacity:1,y:0,duration:.5,ease:'power2.out'}},{c.L(m(t))});")
             sfx(m(t), "pop", 0.22)
         inner += f'<div class="nfacts">{"".join(fs_)}</div>'
-    kid = wrap_card(c, cd, a, b, inner, w=CARD_W + 20)
-    c.js.append(f"tl.fromTo('#{kid}-in',{{rotationX:22,transformPerspective:1400}},{{rotationX:0,duration:.9,ease:'expo.out'}},{c.L(a)});")
+    kid = wrap_card(c, cd, a, b, inner, glass=not EDITORIAL, w=CARD_W + 20, extra_cls="news" if EDITORIAL else "")
+    if EDITORIAL:   # the sheet rises into focus; no mechanical flip
+        c.js.append(f"tl.fromTo('#{kid}-in .nsheet',{{y:46,scale:.965,filter:'blur(10px)'}},{{y:0,scale:1,filter:'blur(0px)',duration:.9,ease:'power3.out'}},{c.L(a)});")
+    else:
+        c.js.append(f"tl.fromTo('#{kid}-in',{{rotationX:22,transformPerspective:1400}},{{rotationX:0,duration:.9,ease:'expo.out'}},{c.L(a)});")
     c.js.append(f"tl.fromTo('#{cid}-pan',{{y:0}},{{y:0,duration:.01}},{c.L(a)});")
     for t, pan in pans:
         c.js.append(f"tl.to('#{cid}-pan',{{y:{-pan:.0f},duration:.85,ease:'power3.inOut'}},{c.L(t)});")
@@ -737,7 +751,7 @@ def build_question2(c, cd):
     t, s = cd["lead"]
     rid = c.uid("ql"); rows.append(f'<div class="leadw"><div id="{rid}" class="lead"><i></i><span>{html.escape(s)}</span><i></i></div></div>'); row_in(c, rid, m(t))
     for t, s in cd["q"]:
-        rid = c.uid("qq"); fs, body = fit_text(s, SAFE["right"] - SAFE["left"] - 44, 96, "q2"); screen_text(m(t), b, s); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
+        rid = c.uid("qq"); fs, body = fit_text(s, SAFE["right"] - SAFE["left"] - 64, 96, "q2"); screen_text(m(t), b, s); rows.append(f'<div id="{rid}" class="hookline q2" style="font-size:{fs}px">{body}</div>'); row_in(c, rid, m(t), "chars")
         sfx(m(t), "ping", 0.3)
     wrap_card(c, cd, a, b, "".join(rows), glass=False, extra_cls="hook q2c", w=SAFE["right"] - SAFE["left"])
 
@@ -1422,6 +1436,7 @@ def build_board_ed(c, cd):
             # larger only when the line still fits
             base = 62 if (sum(1 for q in cd["rows"] if "text" in q or "kv" in q) <= 2 and not any("checks" in q for q in cd["rows"])) else 54
             fs_row = max(44, min(base, int((CARD_W - 150) / max(1.0, glyph_w(r["text"]) * 1.03))))
+            if any("checks" in q for q in cd["rows"]): fs_row = 44   # v2.13: a line under ticked items never outweighs them (struck 54 px under 42 px ticks read upside down)
             if fs_row == 44 and glyph_w(r["text"]) * 44 * 1.03 > CARD_W - 150:
                 print(f"!! list line too long for one line even at 44px: {r['text']} -- shorten it")
             num = f'<span class="eb-n">{n:02d}</span>' if sum(1 for q in cd["rows"] if "text" in q) >= 2 else ""   # v2.8.1: one line is not a list
@@ -1496,12 +1511,20 @@ def build_clip(c, cd):
     items=[(src_t, name[, media_start[, pos]])] cuts between clips on the words; name + start for one clip."""
     a, b = m(cd["t0"]), m(cd["t1"])
     md = mode_at(a + 0.01)
+    # v2.13: footage runs right up to the next layout switch -- a gap of a few tenths showed an empty dark band before the
+    # presenter came back (the switch itself may have been moved later for reading time)
+    nxt = min((s_ for s_, _ in MODES if s_ > b - 0.05), default=None)
+    fade_at = None
+    if nxt is not None and nxt - b < 0.8:   # the footage layer sits above the presenter's grow-in: it dissolves into the switch
+        b = nxt + 0.2; fade_at = nxt - 0.1
     top, h = cd.get("band", BAND.get(md, BAND["GFX"]))
     items = cd.get("items") or [(cd["t0"], cd["src"], cd.get("start", 0.0), cd.get("pos", "50% 50%"))]
     for k, it in enumerate(items):
         t0 = max(a, m(it[0])); t1 = m(items[k + 1][0]) if k + 1 < len(items) else b
-        video(c, t0, t1, it[1], (0, top, 1080, h), it[2] if len(it) > 2 else 0.0, it[3] if len(it) > 3 else "50% 50%", rate=cd.get("rate", 1.0))
+        last_v = video(c, t0, t1, it[1], (0, top, 1080, h), it[2] if len(it) > 2 else 0.0, it[3] if len(it) > 3 else "50% 50%", rate=cd.get("rate", 1.0))
     oid = c.uid("bo")
+    if fade_at is not None:
+        c.js.append(f"tl.fromTo(['#{last_v}','#{oid}'],{{opacity:1}},{{opacity:0,duration:.26,ease:'power1.in'}},{r2(c.L(fade_at))});")
     parts = [f'<i class="bv-edge" style="top:{top}px;height:{h}px"></i>']
     if cd.get("label"):
         # on the footage's lower third, never below the window (the caption lives there)
@@ -1657,6 +1680,14 @@ def captions():
                     j = ideal + d
                     if 2 <= j <= L_ - 2 and (ptxt[j-1] in "的了是在就和也都还呢吧啊着过" or ptxt[j] in "那但可所就而我你他它这"):
                         best = j; break
+                # v2.13: never cut inside a number, a Latin word or a number + unit ("被800 / 0万美元" happened)
+                def _glued(x, y): return (x.isascii() and x.isalnum() and y.isascii() and (y.isalnum() or y in ".%")) or (x.isdigit() and y in ".%万亿千百年月日号个岁倍元块") or (x in "万亿千百" and y in "美元块人倍") or (x == "美" and y == "元")
+                if 0 < best < L_ and _glued(ptxt[best-1], ptxt[best]):
+                    lo = best
+                    while lo > 0 and _glued(ptxt[lo-1], ptxt[lo]): lo -= 1
+                    hi = best
+                    while hi < L_ and _glued(ptxt[hi-1], ptxt[hi]): hi += 1
+                    best = lo if (best - lo <= hi - best and lo > cuts_[-1]) or hi >= L_ else hi
                 cuts_.append(best)
             cuts_.append(L_)
             for q in range(k):
@@ -2023,6 +2054,12 @@ def main():
             print(f"!! card {cd['kind']} @{cd['t0']} is empty for {m(fr) - m(cd['t0']):.1f}s before its first line -- start it later or land a line sooner")
         if m(cd["t0"]) < c.start - 0.01:   # v2.8.1: a card cannot start before its chapter's sub-composition does
             print(f"!! card {cd['kind']} @{cd['t0']} starts before chapter {cd['ch']} -- move the chapter start or the card to the previous chapter")
+        # v2.13 (the user, 2026-11-10: "这里应该是没有剪辑好，一些素材的切换没有把控好"): a card never runs across a layout
+        # switch. A footage band laid out for PIP_TR stayed up after a presenter return to FULL and cut his face in half.
+        _a, _b = m(cd["t0"]), m(cd["t1"])
+        for _s, _md in MODES:
+            if _a + 0.3 < _s < _b - 0.3 and _md != mode_at(_a + 0.01):
+                print(f"!! card {cd['kind']} @{cd['t0']} runs across the switch to {_md} at {_s:.2f}s (cut time) -- end it before the switch or split it into two cards")
         BUILDERS[cd["kind"]](c, cd)
     # cards may run past their chapter end: extend host to the latest card end
     out_bounds = []

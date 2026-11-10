@@ -140,7 +140,7 @@ dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<m
 - First hook at `t0=0.0` with a row at `t=0.0` is drawn at frame 0 with no entrance (build marks it `_instant`); give it a small topic line (`rows=[dict(t=0, text="AI 时代"), dict(t=0, text="答案 [最不稀缺]")]`).
 - `kind="hook", kicker="缺口发现力 · 练法 1"`: a small label above the headline that marks a method / takeaway.
 - `kind="number", items=["…", "…"], items_t=…, promise="文末 · 一张能力清单"`: a roadmap of what is coming, and the payoff the viewer gets for staying.
-- `kind="recap"` (stage.py `build_recap`): `kicker`, optional `art=[chalk ops]` + `art_h`, `items=[dict(t, key, name, parts=[(t, text), …])]`, `lines=[(t, text), …]`, `q=(t, text)`, `t1=9999` = to the end of the film incl. END_TAIL, `top=` to move the block.
+- `kind="recap"` (stage.py `build_recap`): `kicker`, optional `art=[chalk ops]` + `art_h`, `items=[dict(t, key, name, art="name" | ["a", "b"], parts=[(t, text), …])]` (v2.13: an item `art` puts the film's own approved drawing(s) left of the step, drawn in as the step lands), `lines=[(t, text), …]`, `q=(t, text)`, `t1=9999` = to the end of the film incl. END_TAIL, `top=` to move the block.
 
 ## v2.8.1 additions: layout
 
@@ -168,7 +168,7 @@ The channel look (near-black ground, gold accent) is the same in every film; do 
 
 `art_list.json`: per asset `"style": "studio_3d" | "comic" | "ivory_chalk" | "light_chalk"`, `"provider": "openai" | "minimax"`, `"person": "<name>"` (only allowed with `comic`), list-level `"palette"` (words, for comic only). A real logo goes on a generated object without paying again: `"box_brand": {"from": "box", "line": ..., "why": ..., "cut": "lift", "marks": [{"src": "art/marks/logo.png", "quad": [[x,y] TL, TR, BR, BL]}]}` (source pixels). A real mark used as it is: `"brand": {"logo": "art/marks/brand.png", "line": ..., "why": ...}`, then `art="brand"` in a stage.
 
-Stage `art` layers float gently by default (`float=False` for parts of one object and things resting on them). `on="<layer id>"` marks a designed contact, otherwise overlapping pictures are reported. Layer ids `w` and `dr` are reserved.
+Stage `art` layers enter with `enter="sketch"` (a soft reveal sweeping across, the way it is drawn) or `enter="build"` (revealed from the bottom up), both with a chalk sound when the soft pack is installed. Stage `art` layers float gently by default (`float=False` for parts of one object and things resting on them). `on="<layer id>"` marks a designed contact, otherwise overlapping pictures are reported. Layer ids `w` and `dr` are reserved.
 
 `STYLE["sfx"] = "voice-led"` (default for new films): no air moves or low booms; only small touches tied to something being drawn or marked.
 

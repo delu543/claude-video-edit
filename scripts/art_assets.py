@@ -26,7 +26,7 @@ Run inside the project dir, after spec.py is drafted and before make.sh. The sho
   (add "name:cut": "ok" to art/review.json after looking; dark areas lost -> "cut": "lift" and cut again; parts need luma)
   "$FT_PY" -I art_assets.py cut --approve    # only now can stage layers use the assets
 
-v2.11: per asset "style" (studio_3d, comic, ivory_chalk, light_chalk) and "provider" (minimax, openai: gpt-image-2), one list-level "palette" that ties
+v2.13: per asset "style" (ivory_chalk by default for metaphor objects; studio_3d, comic, light_chalk) and "provider" (minimax, openai: gpt-image-2), one list-level "palette" that ties
 the styles together, "person" (a real person, comic style only), and "from" + "marks" (a real logo composited onto an asset already generated, in perspective, at no cost).
 
 Keys: MINIMAX_API_KEY, MINIMAX_ENV_FILE or ~/.config/minimax/api_key.env; OPENAI_API_KEY, OPENAI_ENV_FILE or ~/.config/openai/api_key.env. Never printed."""

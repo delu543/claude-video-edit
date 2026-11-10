@@ -18,26 +18,45 @@ var out: [[[Double]]] = []
 for ph in phrases {
   // a phrase may wrap across lines: match the longest prefix on one line, continue with the rest on the next
   var rest = norm(ph); var boxes: [[Double]] = []
-  for o in obs {
-    guard let cand = o.topCandidates(1).first, !rest.isEmpty else { continue }
+  // v2.13: Vision may split one printed line into pieces (a link, a styled word) and list them out of order:
+  // keep passing over the pieces until the phrase is used up, each continuation to the right or below
+  var used = Set<Int>(); var progress = true
+  while progress && !rest.isEmpty {
+  progress = false
+  for (oi, o) in obs.enumerated() {
+    guard !used.contains(oi), let cand = o.topCandidates(1).first, !rest.isEmpty else { continue }
+    if let last = boxes.last {
+      let ob = o.boundingBox; let top = (1 - ob.maxY) * H, left = ob.minX * W
+      let sameLine = abs(top - last[1]) < last[3] * 0.6
+      if sameLine ? left < last[0] + last[2] - 4 : top < last[1] + last[3] * 0.5 { continue }
+    }
     let line = norm(cand.string)
-    var k = rest.count
+    // v2.13: compare without spaces -- OCR drops or adds them ("Base44to Wix"); map the match back to the line
+    let lc = Array(line); var idx: [Int] = []; var ls = ""
+    for (i, ch) in lc.enumerated() where ch != " " { idx.append(i); ls.append(ch) }
+    let rs = rest.replacingOccurrences(of: " ", with: "")
+    var k = rs.count
     var found: Range<String.Index>? = nil
     while k >= 3 {
-      let pre = String(rest.prefix(k))
+      let pre = String(rs.prefix(k))
       // a continuation can only be the start of the next line (a looser match lands on the same words elsewhere)
-      if let r = line.range(of: pre), boxes.isEmpty || r.lowerBound == line.startIndex { found = r; break }
-      // allow the line to hold the head of the phrase only at its end
+      if let r = ls.range(of: pre), boxes.isEmpty || r.lowerBound == ls.startIndex { found = r; break }
       k -= 1
     }
     guard let r = found else { continue }
-    if boxes.isEmpty == false || r.upperBound == line.endIndex || k == rest.count {
-      if let bb = try? cand.boundingBox(for: r)?.boundingBox {
+    let a0 = ls.distance(from: ls.startIndex, to: r.lowerBound), a1 = ls.distance(from: ls.startIndex, to: r.upperBound)
+    if boxes.isEmpty == false || a1 == ls.count || k == rs.count {
+      let lo = line.index(line.startIndex, offsetBy: idx[a0]), hi = line.index(line.startIndex, offsetBy: idx[a1 - 1] + 1)
+      if let bb = try? cand.boundingBox(for: lo..<hi)?.boundingBox {
         boxes.append([bb.minX * W, (1 - bb.maxY) * H, bb.width * W, bb.height * H])
-        // English wraps at a space: without trimming it, the next line never matched and only line 1 was highlighted
-        rest = String(rest.dropFirst(k)).trimmingCharacters(in: .whitespaces)
+        // drop k non-space characters from the phrase
+        var n = 0; var cut = rest.startIndex
+        while cut < rest.endIndex && n < k { if rest[cut] != " " { n += 1 }; cut = rest.index(after: cut) }
+        rest = String(rest[cut...]).trimmingCharacters(in: .whitespaces)
+        used.insert(oi); progress = true
       }
     }
+  }
   }
   out.append(boxes)
 }
