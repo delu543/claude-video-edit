@@ -32,6 +32,7 @@ description: 把用户本人拍的原始素材（DJI 或手机，单条口播或
 
 | 文件 | 内容 | 什么时候读 |
 | --- | --- | --- |
+| [finish-playbook.md](references/finish-playbook.md) | 质感打法：每类画面用什么处理（相框照片、拼贴、入场与切换、美术风格、声音），按内容类型挑 | 写 spec 之前 |
 | [requirements.md](references/requirements.md) | 剪辑原则（当前规则）；本机 `local/requirements-history.md` 有每轮原话和修改记录（不进仓库） | 每次开工 |
 | [benchmark-xiaolin.md](references/benchmark-xiaolin.md) | 对标实测数据、细节观察目录（第 6 节）、怎么重新实测 | 排结构、挑手法之前 |
 | [structure.md](references/structure.md) | 内容地图、全片骨架、6 种钩子、章内节拍、出镜规则 | 写 spec 之前 |

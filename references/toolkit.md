@@ -248,3 +248,5 @@ Named entity = the real thing, in natural colour, or a real-material object carr
 **照片 / 实拍之间的切换**
 - 首尾相接的 `media` / `clip` 自动交叉溶解 0.45 秒，入场由虚到实；一张实拍卡里的几段素材之间溶解 0.3 秒。
 - 剧照别连着放超过 3 张；中间夹一段实拍、漫画或本人回镜。
+
+**相框照片与拼贴（v2.14）**：见 [finish-playbook.md](finish-playbook.md) 第 2 节。单张截帧 / 人物照片用 `frame="print"`；"当年 vs 现在"、"他和她"用 `collage.py`。同一种别连用超过两次。

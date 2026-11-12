@@ -47,7 +47,7 @@
 | 版式 | 本人全屏 ↔ 圆形头像 + 素材 / 图解 ↔ 无人画面。**不上下分屏**；人脸跟踪保证头像里是完整的头；内容区和字幕线由头像位置自动算出，四个角留同样的空隙 |
 | 标题字 | 衬线展示体（和无衬线字幕一眼可分），按句子结构排版（一行带金线 / 小字铺垫 + 大字落点 / 两行夹细线 / 三行沿金色竖线），关键词说到时画手写下划线；每行保证阅读时间 |
 | 画面 | 2.5D 舞台场景（`stage.py`）：档案照抠图立在前景、名画挂进画框推进笔触、拍立得；人物和关系用轻细线粉笔画，动作就是文意（一个 → 几个 → 一大批落下；一小一大 → 拿起同一把枪 → 变成一样高）；镜头推拉带景深 |
-| 按内容定的素材（可选） | 点名的实体落到本尊（真实素材，或把真实图标合成到生成物件上）；通用物件只作比喻；美术风格每条片子按内容选（炭笔 / 粉笔、照真实截帧画的彩色漫画、暖色插画、网上现成素材抠图），入场像被画出来（`enter="sketch"` / `"build"`）。讲到具体节目时用它本身的画面：原片插在说话间隙（`INSERTS`，带原声），拿不到就用官方 1080p 截帧（`stitch_quads.py`）；照片与实拍之间交叉溶解。主体用 OpenAI gpt-image-2，次要物件用 MiniMax image-01（`art_assets.py`）。频道调性不变（近黑底 + 金色），品牌色只在品牌自己的标识上；真实照片不染色，能实拍就实拍；人工检查、透明提取、拆层后才进片子，按文意运动，素材不叠压。证据只用真实来源，不生成能当真照片的写实人物 |
+| 按内容定的素材（可选） | 点名的实体落到本尊（真实素材，或把真实图标合成到生成物件上）；通用物件只作比喻；美术风格每条片子按内容选（炭笔 / 粉笔、照真实截帧画的彩色漫画、暖色插画、网上现成素材抠图），入场像被画出来（`enter="sketch"` / `"build"`）。讲到具体节目时用它本身的画面：原片插在说话间隙（`INSERTS`，带原声），拿不到就用官方 1080p 截帧（`stitch_quads.py`）；照片与实拍之间交叉溶解；照片做成相框落下、两三张做成拼贴（质感打法见 references/finish-playbook.md）。主体用 OpenAI gpt-image-2，次要物件用 MiniMax image-01（`art_assets.py`）。频道调性不变（近黑底 + 金色），品牌色只在品牌自己的标识上；真实照片不染色，能实拍就实拍；人工检查、透明提取、拆层后才进片子，按文意运动，素材不叠压。证据只用真实来源，不生成能当真照片的写实人物 |
 | 真实素材 | 只在"必要 / 优质 / 匹配"三问都答得上时用：可商用动态视频（Mixkit）、授权照片（Wikimedia Commons）、权威原文截图 + 荧光笔高亮；用了就包装，不生硬贴图 |
 | 留存与收藏 | 第 0 帧就有点明主题的钩子、画面在动、声音就位；讲到"几个"给路线图，讲到做法加方法标签；结尾一张结构化记忆卡（名称 = 动作 + 动作 + 升华 + 提问），最后一个字后停留几秒供截图 |
 
@@ -329,7 +329,7 @@ scripts/
   setup.sh                  新电脑一键安装 / 检查
   env.sh                    找到本机工具（可用 ~/.config/talking-head-autoedit/env.local.sh 覆盖）
   classify.py prep.sh asr.py cuts.py render_talk.py tmap.py   素材判断、转录、粗剪
-  mixkit.py commons.py commons_video.py stitch_quads.py crop.cjs news_ocr.py bgm.mjs bgm_join.py 素材与配乐
+  mixkit.py commons.py commons_video.py stitch_quads.py face_crop.py collage.py crop.cjs news_ocr.py bgm.mjs bgm_join.py 素材与配乐
   build.py make.sh fonts.py root.css cards.css editorial.css   生成 HyperFrames 工程
   motifs.py chalk.py chalk.cjs vendor/rough.cjs.js            粉笔线描：文字卡小插画、细线人物（chalk.figure）、道具
   stage.py icons.py lift.swift                               2.5D 舞台场景、结尾记忆卡（recap）、主体抠图（Vision 主体提取）

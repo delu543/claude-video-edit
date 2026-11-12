@@ -978,7 +978,10 @@ MEDIA_DIR = os.path.join(HF, "assets", "media")
 def media_credit(name):
     p = os.path.join(MEDIA_DIR, "CREDITS.json")
     c = json.load(open(p)).get(name) if os.path.exists(p) else None
-    return f"图：{c['author']} · {c['license']} · Wikimedia Commons" if c else ""
+    if not c: return ""
+    # v2.14: name the real source -- show stills and collages are not Commons files (the line used to say so for every photo)
+    src_ = c.get("source") or ("Wikimedia Commons" if "wikimedia" in (c.get("page") or "") else "")
+    return "图：" + " · ".join(x for x in (c["author"], c["license"], src_) if x)
 
 def blurred_fill(name, src):
     """pre-rendered blurred + darkened copy for the frame fill (no CSS filters on media)"""
@@ -1032,10 +1035,19 @@ def build_media_items(c, cd):
             parts.append(f'<div id="{mid}-f{k}" class="md-fill" style="background-image:url({blurred_fill(name, src)})"></div>')
         cr = media_credit(name)
         if cr and cr.replace("图：", "") not in creds: creds.append(cr.replace("图：", ""))   # once per source
-    parts.append(f'<div class="md-band" style="top:{top}px;height:{h}px">')
+    PRINT = cd.get("frame") == "print"   # v2.14: the photo as a framed print that drops in and settles (the user: "有框框的设计就很好")
+    parts.append(f'<div class="md-band{" md-prints" if PRINT else ""}" style="top:{top}px;height:{h}px">')
     for k, it in enumerate(items):
         pos = it[2] if len(it) > 2 else "50% 50%"
-        parts.append(f'<img id="{mid}-i{k}" class="mi-img" src="assets/media/{it[1]}.jpg" style="object-position:{pos}" alt="">')
+        if PRINT:
+            from PIL import Image as _Im
+            iw_, ih_ = _Im.open(os.path.join(MEDIA_DIR, it[1] + ".jpg")).size
+            ph_ = (h - 150) * 0.90; pw_ = ph_ * iw_ / ih_   # the area above the label: the label sits under the print, not on it
+            if pw_ > 1080 * 0.80: pw_ = 1080 * 0.80; ph_ = pw_ * ih_ / iw_
+            parts.append(f'<div id="{mid}-p{k}" class="mi-print" style="width:{pw_ + 24:.0f}px;height:{ph_ + 24:.0f}px">'
+                         f'<img id="{mid}-i{k}" src="assets/media/{it[1]}.jpg" alt=""></div>')
+        else:
+            parts.append(f'<img id="{mid}-i{k}" class="mi-img" src="assets/media/{it[1]}.jpg" style="object-position:{pos}" alt="">')
     parts.append('<i class="md-vig"></i>')
     if creds: parts.append(f'<div class="md-cr">{html.escape("图：" + " · ".join(creds))}</div>')
     parts.append("</div>")
@@ -1046,7 +1058,20 @@ def build_media_items(c, cd):
     la, lb = c.L(a), c.L(b)
     c.js.append(f"tl.fromTo('#{mid}',{{opacity:0,filter:'blur(6px)'}},{{opacity:1,filter:'blur(0px)',duration:{XF if xin else .4},ease:'power2.out'}},{la});")
     moves = [(1.0, 1.07, 0, -20), (1.08, 1.0, 0, 0), (1.0, 1.06, 0, 20)]
+    if PRINT:
+        rots = [-2.6, 2.2, -1.4, 1.8]
+        for k, it in enumerate(items):
+            t0 = max(a, m(it[0])); t1 = m(items[k + 1][0]) if k + 1 < len(items) else b; r = rots[k % len(rots)]
+            el = f"#{mid}-p{k}"
+            c.js.append(f"tl.set('{el}',{{opacity:0,rotation:{r}}},0);")
+            # drops in tilted and a little large, settles with a small overshoot; later prints land on top of earlier ones
+            c.js.append(f"tl.fromTo('{el}',{{opacity:0,y:80,rotation:{r * 3.2},scale:1.08}},{{opacity:1,y:0,rotation:{r},scale:1,duration:.75,ease:'back.out(1.4)'}},{r2(c.L(t0))});")
+            c.js.append(f"tl.to('{el}',{{scale:1.035,duration:{r2(max(.5, t1 - t0 - .75))},ease:'none'}},{r2(c.L(t0) + .75)});")
+            if k + 1 < len(items):
+                c.js.append(f"tl.to('{el}',{{opacity:.5,x:{-70 if k % 2 == 0 else 70},scale:.92,duration:.55,ease:'power2.inOut'}},{r2(c.L(t1))});")
+            if os.path.exists(os.path.join(HF, "assets", "sfx", "click-soft.mp3")): sfx(t0, "click-soft", 0.18)
     for k, it in enumerate(items):
+        if PRINT: break
         t0 = max(a, m(it[0])); t1 = m(items[k + 1][0]) if k + 1 < len(items) else b
         s0, s1, x0, x1 = moves[k % len(moves)]
         for el in [f"{mid}-i{k}"] + ([f"{mid}-f{k}"] if md == "GFX" else []):   # hard cut on the word

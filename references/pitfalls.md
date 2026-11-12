@@ -139,4 +139,6 @@
 - B 站和新浪从这台机器连不上（本机代理），节目图片改用 Google 图片和官方 YouTube 频道找。
 - MiniMax 返回 `token is unusable`：密钥失效，换 OpenAI 或请用户换新密钥；失败的不扣费，不要反复重试。
 - 引用卡不加 `src` 照片：引用卡会把照片转黑白，违反“真实照片不染色”。
-
+- 拼贴图直接放进 `media` 会被慢推裁掉两边的照片：`collage.py` 的画面四周要留约 10% 的边。
+- 相框照片别用 `width:fit-content` 配 `img width:auto`（会塌成一条竖线）：生成器按图片比例算好像素宽高。
+- 照片署名：`media_credit` 以前对每张都写"Wikimedia Commons"；现在只有 Commons 来源才写，节目截帧写节目和频道。
