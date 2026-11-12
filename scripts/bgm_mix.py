@@ -111,6 +111,13 @@ try:
     for a_, b_ in getattr(spec, "BGM_DROPS", []):
         ta, tb = tm(a_), tm(b_)
         curve = curve - 9 * np.clip((tt - (ta - .3)) / .3, 0, 1) * np.clip(1 - (tt - tb) / .7, 0, 1)
+    # v2.14: under an inserted real clip the clip's own sound leads; the bed steps well back (the voice track is silent
+    # there, so without this the bed would rise to its pause level)
+    from tmap import INS as _INS, ins_at as _ins_at
+    for at_, d_ in _INS:
+        ta = _ins_at(at_); tb = ta + d_
+        bed_db = next((it.get("bed", -10) for it in getattr(spec, "INSERTS", []) if abs(it.get("at", -1) - at_) < 1.5), -10)
+        curve = curve + bed_db * np.clip((tt - (ta - .25)) / .25, 0, 1) * np.clip(1 - (tt - tb) / .5, 0, 1)
 except NameError:
     pass
 lifted = os.path.join(TMP, "lifted.wav")

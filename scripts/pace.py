@@ -11,10 +11,10 @@ Benchmark: explainer openings 30-40 big changes/min (50-90 incl. element entries
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.getcwd())
-from tmap import m, K
+from tmap import m, K, TOTAL
 import spec
 
-DUR = sum(b - a for a, b in K)
+DUR = TOTAL
 LEGACY = {"SPLIT": "PIP_BL"}
 modes = [(m(x[0]), LEGACY.get(x[1], x[1])) for x in spec.MODES]
 def mode_at(t):

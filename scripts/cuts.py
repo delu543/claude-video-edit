@@ -113,7 +113,28 @@ for a, b in cuts:
 keeps.append((snap(t), snap(END)))
 keeps = [(a, b) for a, b in keeps if b - a >= 1 / FPS]
 cut_len = sum(b - a for a, b in keeps)
-json.dump({"fps": FPS, "keeps": keeps, "drops": dropped, "voice_end": round(cut_len - (keeps[-1][1] - min(speech_end, keeps[-1][1])), 3)},
+# v2.14: inserts (spec.INSERTS = [dict(at=src_s, dur=s, ...)]) open a pause after the keep that ends nearest to at
+inserts = []
+try:
+    import spec as _spec
+    _w = [(w["start"], w["end"]) for s_ in json.load(open("src/asr.json"))["segments"] for w in (s_.get("words") or [])]
+    for it in getattr(_spec, "INSERTS", []) or []:
+        b_ = min((b for _, b in keeps[:-1]), key=lambda x: abs(x - it["at"]))
+        if abs(b_ - it["at"]) > 1.0:   # no cut nearby: split the keep at the nearest gap between two words
+            # word boundaries (Chinese word timestamps usually touch); a real pause nearby wins by up to 0.3 s
+            gaps = [((e0 + s1) / 2, max(0.0, s1 - e0)) for (s0, e0), (s1, e1) in zip(_w, _w[1:])]
+            x = min(gaps, key=lambda g: abs(g[0] - it["at"]) - min(g[1], 0.3), default=(None, 0))[0]
+            k_ = next((i for i, (ka, kb) in enumerate(keeps) if x is not None and ka + 0.2 < x < kb - 0.2), None)
+            if k_ is not None:
+                ka, kb = keeps[k_]; x = snap(x)
+                keeps[k_:k_ + 1] = [(ka, x), (x, kb)]; b_ = x
+        inserts.append([b_, round(round(it["dur"] * FPS) / FPS, 4)])
+        print(f"insert {it['dur']:.2f}s after {b_:.2f} (asked {it['at']:.2f})")
+except Exception as e_:
+    if os.path.exists("spec.py"): print("!! spec.py not importable for INSERTS:", e_)
+ins_len = sum(d for _, d in inserts)
+json.dump({"fps": FPS, "keeps": keeps, "drops": dropped, "inserts": inserts,
+           "voice_end": round(cut_len + ins_len - (keeps[-1][1] - min(speech_end, keeps[-1][1])), 3)},
           open("src/keeps.json", "w"), indent=0)
 print(len(keeps), "segments, edited length %.2f s (src %.2f)" % (sum(b - a for a, b in keeps), END - START), "vlog" if VLOG else "talking-head",
       "| voice ends %.2f s, tail %.2f s after it" % (speech_end, END - speech_end))

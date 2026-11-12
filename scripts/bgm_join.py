@@ -19,7 +19,7 @@ also a jump in level on a phone. Prints the spec BGM line; then run bgm_mix.py t
 import os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.getcwd())
-from tmap import m, K
+from tmap import m, K, TOTAL
 
 FF = shutil.which("ffmpeg") or "ffmpeg"
 FP = shutil.which("ffprobe") or "ffprobe"
@@ -55,7 +55,7 @@ try:
     _TAIL = float(getattr(_spec, "END_TAIL", 0) or 0)   # v2.8: the bed also covers the held end card
 except Exception:
     _TAIL = 0.0
-total = sum(b - a for a, b in K) + _TAIL + 2.0
+total = TOTAL + _TAIL + 2.0
 for p in parts:
     if p["f"] in peaks:
         t, src = peaks[p["f"]]; p["off"] = max(0.0, t - (m(src) - p["start"]))

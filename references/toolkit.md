@@ -235,3 +235,16 @@ When a sentence names a concept, relation or metaphor that deserves visual weigh
 ## v2.11 assets follow the subject, the channel look stays
 
 Named entity = the real thing, in natural colour, or a real-material object carrying the real logo. Real footage wherever motion or texture carries the point. Generated subjects look like real objects under real light; subjective passages can use a comic character. Brand colours stay on brand marks; the ground and accent are the channel's own.
+
+### v2.14 原片插入与切换
+
+**`INSERTS` 原片插入（带原声）**
+- 用在：讲到节目 / 事件里的一句原话、一个动作，而那段画面本身最有说服力时（"你拉黑过别人吗"、拿出马克杯）。
+- 不要用在：没有授权的画面；只是氛围（那用无声实拍 `clip`）。
+- 时长：2～5 秒一段，全片 3～6 段；放在说话的自然停顿后。
+- 版式：`fit="cover"` 竖屏满画面（人物居中的镜头），`fit="window"` 16:9 窗口 + 深色底（宽镜头）；可加说话人标签和出处小字。
+- 声音：原声 0.9，配乐自动退后 10 dB。
+
+**照片 / 实拍之间的切换**
+- 首尾相接的 `media` / `clip` 自动交叉溶解 0.45 秒，入场由虚到实；一张实拍卡里的几段素材之间溶解 0.3 秒。
+- 剧照别连着放超过 3 张；中间夹一段实拍、漫画或本人回镜。

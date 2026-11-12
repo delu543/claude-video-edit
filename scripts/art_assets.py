@@ -140,6 +140,25 @@ def post_openai(prompt, w, h, quality):
     return out["data"][0]["b64_json"]
 
 
+def post_openai_edit(prompt, ref, w, h, quality):
+    """v2.14: draw from a reference photo (a comic likeness of a real person drawn from a real still the film already
+    uses). OpenAI images/edits, multipart; the photo stays local except for this one upload."""
+    import uuid, mimetypes
+    bnd = "----thae" + uuid.uuid4().hex
+    parts = []
+    for k_, v_ in (("model", OPENAI_MODEL), ("prompt", prompt), ("size", f"{w}x{h}"), ("quality", quality), ("n", "1")):
+        parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="{k_}"\r\n\r\n{v_}\r\n'.encode())
+    for rp in (ref if isinstance(ref, list) else [ref]):
+        mt = mimetypes.guess_type(rp)[0] or "image/jpeg"
+        parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="image[]"; filename="{os.path.basename(rp)}"\r\nContent-Type: {mt}\r\n\r\n'.encode()
+                     + open(rp, "rb").read() + b"\r\n")
+    parts.append(f"--{bnd}--\r\n".encode())
+    req = urllib.request.Request("https://api.openai.com/v1/images/edits", data=b"".join(parts),
+                                 headers={"Authorization": "Bearer " + openai_key(), "Content-Type": f"multipart/form-data; boundary={bnd}"}, method="POST")
+    with urllib.request.urlopen(req, timeout=280) as r: out = json.loads(r.read())
+    return out["data"][0]["b64_json"]
+
+
 def post(body):
     req = urllib.request.Request(HOST + "/v1/image_generation", data=json.dumps(body, ensure_ascii=False).encode(),
                                  headers={"Authorization": "Bearer " + key(), "Content-Type": "application/json"}, method="POST")
@@ -156,7 +175,7 @@ def gen(only, allow):
     for k, a in d["assets"].items():
         if only and k not in only: continue
         if a.get("from") or a.get("logo"): continue    # built in cut(): no image is paid for
-        p = prompt_of(d["style"], a, d.get("palette", "")); h = hashlib.sha1(f"{p}|{a.get('w')}|{a.get('h')}".encode()).hexdigest()[:12]
+        p = prompt_of(d["style"], a, d.get("palette", "")); h = hashlib.sha1(f"{p}|{a.get('w')}|{a.get('h')}|{a.get('ref')}".encode()).hexdigest()[:12]
         if os.path.exists(f"{RAW}/{k}.jpg") and mf.get(k, {}).get("key") == h and k not in only: continue
         todo.append((k, a, p, h))
     errs = check(d, [t[0] for t in todo], allow)
@@ -171,7 +190,7 @@ def gen(only, allow):
         for _ in range(2):   # paid call: one retry, on an API error only
             try:
                 # decode first: a failed call must not truncate the image already on disk
-                data = base64.b64decode(post_openai(p, a.get("w", 1024), a.get("h", 1024), a.get("quality", OPENAI_QUALITY)) if prov == "openai" else post(body))
+                data = base64.b64decode((post_openai_edit(p, a["ref"], a.get("w", 1024), a.get("h", 1024), a.get("quality", OPENAI_QUALITY)) if a.get("ref") else post_openai(p, a.get("w", 1024), a.get("h", 1024), a.get("quality", OPENAI_QUALITY))) if prov == "openai" else post(body))
                 open(f"{RAW}/{k}.jpg", "wb").write(data)   # openai returns png bytes; readers go by content
                 return k, h, p, "ok"
             except Exception as e:  # noqa: BLE001

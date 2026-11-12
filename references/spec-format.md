@@ -173,3 +173,10 @@ Stage `art` layers enter with `enter="sketch"` (a soft reveal sweeping across, t
 `STYLE["sfx"] = "voice-led"` (default for new films): no air moves or low booms; only small touches tied to something being drawn or marked.
 
 `BGM_NODES = [src_t, ...]`: at each joint of the argument the music takes a short breath just before and comes back a touch forward, with one soft note (4-6 per film). `BGM_DROPS = [(src_a, src_b), ...]`: the music steps back under a key line. Both are read by `bgm_mix.py` (re-run it after changing them) and by `build.py`.
+
+## v2.14 additions
+
+- `INSERTS = [dict(at=src_s, dur=s, src="clip", start=0, vol=0.9, sound=True, fit="cover"|"window", pos="50% 50%", label="…", credit="…", bed=-10, why=(必要, 优质, 匹配))]` -- a real clip (the show itself, with its own sound) plays in a pause after the keep that ends nearest to `at`. `cuts.py` writes the gap into `src/keeps.json` (`inserts`), `render_talk.py` holds the voice track silent for `dur`, `tmap.m()` moves everything after it later, the bed steps back by `bed` dB under it. **After editing INSERTS, re-run `prep.sh`** (it reuses the transcript; only cuts, voice and face tracking are redone). The clip lives in `hf/assets/clips/<src>.mp4` (with audio: `commons_video.py get`, or a file the user supplied).
+- `art_list.json` assets may set `"ref": "hf/assets/media/x.jpg"` (or a list): OpenAI draws from that photo (images/edits) -- a comic likeness of a real person drawn from a real still the film already uses (`"style": "comic"`, `"person": "…"`). Per-asset `"style"` mixes languages in one film; the list-level `"palette"` ties them together.
+- Back-to-back `media` / `clip` cards (next one starts within 0.2 s) dissolve into each other over 0.45 s automatically; nothing to set.
+- `quote` breaks its `text` at its own punctuation into whole lines sized to fit; keep each clause short. Do not give a quote `src` (it turns the photo black and white).

@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()                      # the edit project dir (holds spec.py, src/, hf/)
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
-from tmap import m, K, VOICE_END, dropped
+from tmap import m, K, VOICE_END, dropped, TOTAL, INS, ins_at
 import motifs
 import spec
 
@@ -21,7 +21,7 @@ def style(name):
         hx = lambda k: "#%02X%02X%02X" % tuple(round(v + (255 - v) * k) if k > 0 else round(v * (1 + k)) for v in (r, g, b))
         css = css.replace("#F4FFC4", hx(0.72)).replace("#9DC21A", hx(-0.28))   # light / dark stops of the accent gradients
     return css
-DUR = round(sum(b - a for a, b in K) - 0.02, 2)
+DUR = round(TOTAL - 0.02, 2)   # v2.14: inserts included
 # v2.8: a film may hold a few silent seconds after the last word (music only) so an end card -- the structured
 # recap viewers save -- can be read and screenshot. spec.END_TAIL seconds; FILM is the full length.
 END_TAIL = float(getattr(spec, "END_TAIL", 0) or 0)
@@ -130,11 +130,7 @@ def face_at(t):
     return FX[lo] + (FX[hi] - FX[lo]) * u, FY[lo] + (FY[hi] - FY[lo]) * u
 
 # cut points on the edited timeline
-CUTS, acc = [], 0
-for a, b in K:
-    acc += b - a
-    CUTS.append(acc)
-CUTS = CUTS[:-1]
+CUTS = [m(b) for a, b in K[:-1]]   # v2.14: m() already counts the inserts
 
 PUNCH = [(m(a), s, (m(e) if e else None)) for a, s, e in spec.PUNCH]
 
@@ -1006,10 +1002,25 @@ def fit_title(t, cap=140, width=740):
     n = len(re.sub(r"[\[\]{}]", "", t))
     return min(cap, int(width / max(1, n * 1.12)))
 
+XF = 0.45   # v2.14 cross-dissolve length between back-to-back real material (photo / footage), seconds
+def _xfade(cd, a, b):
+    """(fade_in_over_previous, fade_out_into_next) for a material card: true when the neighbouring card is real material that
+    starts within 0.2 s, so the two overlap by XF and dissolve (the user, 2026-11-12: 照片、视频之间切换的节奏和淡入淡出要优化)"""
+    cs = spec.CARDS
+    try: i = next(k for k, x in enumerate(cs) if x is cd)
+    except StopIteration: return False, False
+    mat = ("media", "clip")
+    prv = cs[i - 1] if i > 0 else None; nxt = cs[i + 1] if i + 1 < len(cs) else None
+    xin = bool(prv and prv["kind"] in mat and 0 <= a - m(prv["t1"]) < 0.2)
+    xout = bool(nxt and nxt["kind"] in mat and 0 <= m(nxt["t0"]) - b < 0.2)
+    return xin, xout
+
 def build_media_items(c, cd):
     """several real photos cut on the words in one band, under one documentary label (e.g. "只要清华北大":
     Tsinghua's gate on 清华, Peking University's plaque on 北大). items=[(src_t, name[, pos])]"""
     a, b = m(cd["t0"]), m(cd["t1"])
+    xin, xout = _xfade(cd, a, b)   # v2.14: back-to-back real material dissolves into the next instead of cutting
+    if xout: b = b + XF
     md = mode_at(a + 0.01)
     top, h = cd.get("band", BAND.get(md, BAND["GFX"]))
     mid = c.uid("mi")
@@ -1033,7 +1044,7 @@ def build_media_items(c, cd):
         parts.append(f'<div id="{mid}-lb" class="bv-lb" style="top:{top + h - 150}px"><span id="{mid}-lbi" class="bv-li">{lab}</span></div>')
     c.html.append(f'<div id="{mid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">' + "".join(parts) + "</div>")
     la, lb = c.L(a), c.L(b)
-    c.js.append(f"tl.fromTo('#{mid}',{{opacity:0}},{{opacity:1,duration:.18,ease:'none'}},{la});")
+    c.js.append(f"tl.fromTo('#{mid}',{{opacity:0,filter:'blur(6px)'}},{{opacity:1,filter:'blur(0px)',duration:{XF if xin else .4},ease:'power2.out'}},{la});")
     moves = [(1.0, 1.07, 0, -20), (1.08, 1.0, 0, 0), (1.0, 1.06, 0, 20)]
     for k, it in enumerate(items):
         t0 = max(a, m(it[0])); t1 = m(items[k + 1][0]) if k + 1 < len(items) else b
@@ -1046,7 +1057,7 @@ def build_media_items(c, cd):
     if cd.get("label"):
         lt = c.L(m(cd["label_t"])) if "label_t" in cd else la + 0.25
         c.js.append(f"tl.fromTo('#{mid}-lbi',{{yPercent:110}},{{yPercent:0,duration:.6,ease:'power3.out'}},{r2(lt)});")
-    c.js.append(f"tl.to('#{mid}',{{opacity:0,duration:.16}},{r2(lb-0.17)});")
+    c.js.append(f"tl.to('#{mid}',{{opacity:0,duration:{XF if xout else .35},ease:'power1.inOut'}},{r2(lb-(XF if xout else .36))});")
 
 def build_media(c, cd):
     """real photo in a band (or full frame) over its own blurred fill; slow push; optional title / name tag"""
@@ -1244,12 +1255,18 @@ def build_quote(c, cd):
     """pull-quote: a person's own words over their photo (or the dark ground), big quote mark, attribution"""
     a, b = m(cd["t0"]), m(cd["t1"])
     qid = c.uid("qt")
+    # v2.14: a quote breaks at its own punctuation into whole lines, each kept on one line and sized to fit -- free wrapping
+    # left "来了。" alone on a second line (the user: no stray glyphs, no new line breaks)
+    q_lines = [x.strip() for x in re.split(r"[，。；,;]", cd["text"]) if x.strip()]
+    q_fs = max(44, min(76, int(720 / max(1.0, max(glyph_w(x) for x in q_lines) * 1.02))))
+    q_body = "".join(f'<div class="qt-l" style="white-space:nowrap">{rich_chars(x)}</div>' for x in q_lines)
+    screen_text(m(cd["t0"]), m(cd["t1"]), cd["text"])
     bg = ""
     if cd.get("src"):
         bg = f'<div class="md-fill" style="background-image:url({blurred_fill(cd["src"], os.path.join(MEDIA_DIR, cd["src"] + ".jpg"))})"></div>' \
              f'<img id="{qid}-ph" class="qt-ph" src="{mono_copy_full(cd["src"])}" alt="">'
     c.html.append(f'<div id="{qid}" class="clip slot" data-start="{c.L(a)}" data-duration="{r2(b-a)}" data-track-index="6">{bg}'
-                  f'<div id="{qid}-in" class="qt"><i class="qt-m">“</i><div class="qt-t">{rich_chars(cd["text"])}</div>'
+                  f'<div id="{qid}-in" class="qt"><i class="qt-m">“</i><div class="qt-t" style="font-size:{q_fs}px">{q_body}</div>'
                   f'<div class="qt-who">— {html.escape(cd.get("who", ""))}</div></div></div>')
     la = c.L(a)
     if cd.get("src"):
@@ -1517,12 +1534,22 @@ def build_clip(c, cd):
     fade_at = None
     if nxt is not None and nxt - b < 0.8:   # the footage layer sits above the presenter's grow-in: it dissolves into the switch
         b = nxt + 0.2; fade_at = nxt - 0.1
+    xin, xout = _xfade(cd, a, b)   # v2.14: footage and photos dissolve into each other back to back
+    if xout and fade_at is None: b = b + XF
     top, h = cd.get("band", BAND.get(md, BAND["GFX"]))
     items = cd.get("items") or [(cd["t0"], cd["src"], cd.get("start", 0.0), cd.get("pos", "50% 50%"))]
+    vids = []
     for k, it in enumerate(items):
         t0 = max(a, m(it[0])); t1 = m(items[k + 1][0]) if k + 1 < len(items) else b
-        last_v = video(c, t0, t1, it[1], (0, top, 1080, h), it[2] if len(it) > 2 else 0.0, it[3] if len(it) > 3 else "50% 50%", rate=cd.get("rate", 1.0))
+        if k + 1 < len(items): t1 = t1 + 0.3   # cuts inside one footage card dissolve too (the next video sits above)
+        vids.append(video(c, t0, t1, it[1], (0, top, 1080, h), it[2] if len(it) > 2 else 0.0, it[3] if len(it) > 3 else "50% 50%", rate=cd.get("rate", 1.0)))
+    last_v = vids[-1]
     oid = c.uid("bo")
+    c.js.append(f"tl.fromTo('#{vids[0]}',{{opacity:0}},{{opacity:1,duration:{XF if xin else .4},ease:'power2.out'}},{c.L(a)});")
+    for k in range(1, len(vids)):
+        c.js.append(f"tl.fromTo('#{vids[k]}',{{opacity:0}},{{opacity:1,duration:.3,ease:'power1.inOut'}},{c.L(max(a, m(items[k][0])))});")
+    if fade_at is None:
+        c.js.append(f"tl.to(['#{last_v}','#{oid}'],{{opacity:0,duration:{XF if xout else .35},ease:'power1.inOut'}},{r2(c.L(b) - (XF if xout else .36))});")
     if fade_at is not None:
         c.js.append(f"tl.fromTo(['#{last_v}','#{oid}'],{{opacity:1}},{{opacity:0,duration:.26,ease:'power1.in'}},{r2(c.L(fade_at))});")
     parts = [f'<i class="bv-edge" style="top:{top}px;height:{h}px"></i>']
@@ -1932,6 +1959,35 @@ def build_root(keys, chapters):
     hosts = []
     for i, (cid, a, b) in enumerate(chapters):
         hosts.append(f'<div id="{cid}" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" data-start="{r2(a)}" data-duration="{r2(b-a)}" data-track-index="{10+i}" data-track-kind="graphics" data-width="1080" data-height="1920"></div>')
+    # v2.14 (the user, 2026-11-11: "不要整段全是我一个人在说，在说的间隙……把一些原片直接插入进去"): INSERTS -- a real clip
+    # plays with its own sound in a pause the voice track holds open (cuts.py / render_talk.py), full frame or in a
+    # 16:9 window, then the presenter picks up again. spec: INSERTS = [dict(at=src_s, dur=s, src="clip", start=0,
+    # vol=0.9, sound=True, fit="cover"|"window", pos="50% 50%", label="…", credit="…", bed=-10, why=(必要, 优质, 匹配))]
+    for k_, it in enumerate(getattr(spec, "INSERTS", []) or []):
+        at_ = next((a_ for a_, _ in INS if abs(a_ - it["at"]) < 1.5), None)
+        if at_ is None:
+            print(f"!! insert @{it['at']} is not in src/keeps.json -- re-run prep.sh after editing INSERTS"); continue
+        d_ = dict(INS)[at_]; t0_ = ins_at(at_); iid = f"ins{k_}"
+        snd = it.get("sound", True); win = it.get("fit", "cover") == "window"
+        box = "left:0;top:656px;width:1080px;height:608px" if win else "left:0;top:0;width:1080px;height:1920px"
+        hosts.append(f'<div id="{iid}-g" class="clip insg{" win" if win else ""}" data-start="{r2(t0_)}" data-duration="{r2(d_)}" data-track-index="8"></div>')
+        hosts.append(f'<video id="{iid}" class="clip insv" src="assets/clips/{it["src"]}.mp4" data-start="{r2(t0_)}" data-duration="{r2(d_)}" '
+                     f'data-media-start="{it.get("start", 0)}" data-track-index="9" data-has-audio="{"true" if snd else "false"}" '
+                     f'data-volume="{it.get("vol", 0.9)}" {"" if snd else "muted "}playsinline style="{box};object-position:{it.get("pos", "50% 50%")}"></video>')
+        ov = ""
+        if it.get("label"):
+            if not win: ov += '<i class="ins-scrim"></i>'
+            ov += f'<div class="ins-lb" style="top:{1264 + 60 if win else 1330}px"><span id="{iid}-li" class="bv-li">{rich(it["label"])}</span></div>'
+            screen_text(t0_ + 0.3, t0_ + d_, it["label"])
+        if it.get("credit"):
+            ov += f'<div class="ins-cr" style="top:{656 - 44 if win else 300}px">{html.escape(it["credit"])}</div>'
+        hosts.append(f'<div id="{iid}-o" class="clip inso" data-start="{r2(t0_)}" data-duration="{r2(d_)}" data-track-index="9">{ov}</div>')
+        js.append(f"tl.fromTo('#{iid}-g',{{opacity:0}},{{opacity:1,duration:.18,ease:'power1.out'}},{r2(t0_)});")
+        js.append(f"tl.fromTo('#{iid}',{{opacity:0,scale:1.035}},{{opacity:1,scale:1,duration:.32,ease:'power2.out'}},{r2(t0_)});")
+        js.append(f"tl.to('#{iid}',{{scale:1.03,duration:{r2(max(.4, d_ - .5))},ease:'none'}},{r2(t0_ + .32)});")
+        js.append(f"tl.to(['#{iid}','#{iid}-g','#{iid}-o'],{{opacity:0,duration:.2,ease:'power1.in'}},{r2(t0_ + d_ - .2)});")
+        if it.get("label"):
+            js.append(f"tl.fromTo('#{iid}-li',{{yPercent:110}},{{yPercent:0,duration:.55,ease:'power3.out'}},{r2(t0_ + .3)});")
     hosts.append(f'<div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-start="0" data-duration="{DUR}" data-track-index="20" data-track-kind="captions" data-width="1080" data-height="1920"></div>')
     sounds, lanes = [], [0.0] * 12
     for i, (t, name, vol) in enumerate(sorted(SFX)):
