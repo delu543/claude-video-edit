@@ -29,6 +29,8 @@ for i, (a, b) in enumerate(k):
         seq.append(f"[g{i}][s{i}]")
 cat = "".join(seq) + f"concat=n={len(seq)}:v=1:a=1[vo][ao0];"
 chain = "[ao0]highpass=f=75,lowpass=f=15000,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,alimiter=limit=0.89[ao]"
+if "voice_end" in _k and _k["voice_end"] is None:
+    chain = "[ao0]anull[ao]"
 open("src/fc.txt", "w").write("".join(parts) + cat + chain)
 subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-y", "-i", "src/main.mp4", "-i", "src/audio48k.wav",
                 "-filter_complex_script", "src/fc.txt", "-map", "[vo]", "-map", "[ao]", "-c:v", "h264_videotoolbox",

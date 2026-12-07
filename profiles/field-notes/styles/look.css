@@ -1,0 +1,9 @@
+/* Applies to the main frame and chapter cards. Keep the chapter canvas transparent. */
+:root { --gold: #a4ddca; --gold2: #d9eee6; --lime: #a4ddca; }
+#bg { background: #17342e !important; }
+#bg .pool, #bg .gvig, #dust, #grain { display: none; }
+.eb-head i { background: #79a79a; }
+.eb-t em.l, .eb-big .c.l { color: #a4ddca; }
+.kw-g { color: #a4ddca; -webkit-text-fill-color: #a4ddca; text-shadow: none; }
+.kw-u path, .eb-ar path, .cr-o path { stroke: #a4ddca; }
+.card.glass { border-radius: 6px !important; background: #193b34 !important; }

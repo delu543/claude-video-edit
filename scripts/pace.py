@@ -59,6 +59,50 @@ print(f"duration {DUR/60:.1f} min, visual events {len(ev)}, {len(ev)/(DUR/60):.1
 # real moving footage (kind="clip") is never a dead stretch: the picture moves on its own (v2.0)
 LIVE = [(m(cd["t0"]), m(cd["t1"])) for cd in getattr(spec, "CARDS", []) if cd.get("kind") == "clip"]
 def live_cover(a, b): return sum(max(0, min(b, y) - max(a, x)) for x, y in LIVE)
+# ending (qa A13): the last word needs a held beat after it, measured on the actual voice track when it exists
+import re, shutil, subprocess
+from tmap import VOICE_END
+def voice_tail():
+    ff, f = shutil.which("ffmpeg"), "hf/assets/talk.mp4"
+    if ff and os.path.exists(f):
+        st = max(0.0, DUR - 6)
+        out = subprocess.run([ff, "-hide_banner", "-ss", f"{st:.3f}", "-i", f, "-vn", "-af",
+                              "asetnsamples=2400,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
+                              "-f", "null", "-"], capture_output=True, text=True).stderr
+        lv = [float(x) if x not in ("-inf", "inf", "nan") else -120.0 for x in re.findall(r"RMS_level=(\S+)", out)]
+        loud = [i for i, v in enumerate(lv) if v > -40]
+        if loud: return DUR - st - (loud[-1] + 1) * 0.05, "measured on talk.mp4 up to the film's end"
+    if VOICE_END is not None: return DUR - VOICE_END, "from keeps.json"
+    return None, ""
+def talk_len():   # audio stream length: video timestamps can hide gaps that frame counts miss
+    fp = shutil.which("ffprobe")
+    if not (fp and os.path.exists("hf/assets/talk.mp4")): return None
+    out = subprocess.run([fp, "-v", "error", "-select_streams", "a", "-show_entries", "stream=duration", "-of", "csv=p=0",
+                          "hf/assets/talk.mp4"], capture_output=True, text=True).stdout.strip()
+    try: return float(out)
+    except ValueError: return None
+
+def report_audio_timing(original):
+    tl = talk_len()
+    if tl is not None and abs(tl - DUR) > 0.1:   # AAC adds up to ~70 ms of padding at the end; real drift was ~0.5 s
+        print(f"\n!! talk.mp4 is {tl:.2f}s but keeps.json adds up to {DUR:.2f}s ({tl - DUR:+.2f}s): captions and cards drift off the voice"
+              " and the film ends before the voice does — re-run prep.sh with render_talk.py v1.10 (frame-exact cuts)")
+    tail, how = voice_tail()
+    if tail is not None:
+        target = "; target 0.8-1.5 s" if original else ""
+        print(f"\nending: {tail:.2f}s after the last word ({how}{target})")
+        if getattr(spec, "END_TAIL", 0):
+            print(f"  + END_TAIL {spec.END_TAIL:.1f}s held end card (recap) after that, music only")
+        if tail < 0: print("  !! the voice is still talking when the film ends — the last word is cut off; re-run prep.sh (v1.10)")
+        elif original and tail < 0.6: print("  !! the film stops on the last syllable — re-run prep.sh (cuts.py keeps a 1 s tail since v1.10) or TAIL_PAD=1.2")
+
+if os.path.isfile("PROFILE.md"):
+    boundaries = sorted({0.0, DUR, *ev})
+    gap = max((b - a for a, b in zip(boundaries, boundaries[1:])), default=0)
+    print(f"Profile review (PROFILE.md): longest interval between timeline events {gap:.1f}s; {len(spec.CARDS)} cards")
+    report_audio_timing(original=False)
+    sys.exit(0)
+
 dead = []
 prev = 0.0
 for t in ev + [DUR]:
@@ -106,7 +150,7 @@ if long_off:
             if not cands: break
             _, cut, src, txt = min(cands)
             picks.append(f"{src:.1f}s 「{txt[:18]}」")
-            t = cut + 12
+            t = max(t + 12, cut + 12)
         print(f"  stretch {a:.1f}-{b:.1f}s cut: " + "; ".join(picks))
 
 # ---- pacing curve: benchmark = fast hook, steadier middle, fast close
@@ -123,44 +167,15 @@ if end_r < mid_r: print("  -> the close is slower than the middle: end on a fast
 from collections import Counter
 kinds = [c["kind"] for c in spec.CARDS]
 cnt = Counter(kinds)
-# ending (qa A13): the last word needs a held beat after it, measured on the actual voice track when it exists
-import re, shutil, subprocess
-from tmap import VOICE_END
-def voice_tail():
-    ff, f = shutil.which("ffmpeg"), "hf/assets/talk.mp4"
-    if ff and os.path.exists(f):
-        st = max(0.0, DUR - 6)
-        out = subprocess.run([ff, "-hide_banner", "-ss", f"{st:.3f}", "-i", f, "-vn", "-af",
-                              "asetnsamples=2400,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
-                              "-f", "null", "-"], capture_output=True, text=True).stderr
-        lv = [float(x) if x not in ("-inf", "inf", "nan") else -120.0 for x in re.findall(r"RMS_level=(\S+)", out)]
-        loud = [i for i, v in enumerate(lv) if v > -40]
-        if loud: return DUR - st - (loud[-1] + 1) * 0.05, "measured on talk.mp4 up to the film's end"
-    if VOICE_END is not None: return DUR - VOICE_END, "from keeps.json"
-    return None, ""
-def talk_len():   # audio stream length: video timestamps can hide gaps that frame counts miss
-    fp = shutil.which("ffprobe")
-    if not (fp and os.path.exists("hf/assets/talk.mp4")): return None
-    out = subprocess.run([fp, "-v", "error", "-select_streams", "a", "-show_entries", "stream=duration", "-of", "csv=p=0",
-                          "hf/assets/talk.mp4"], capture_output=True, text=True).stdout.strip()
-    try: return float(out)
-    except ValueError: return None
-tl = talk_len()
-if tl is not None and abs(tl - DUR) > 0.1:   # AAC adds up to ~70 ms of padding at the end; real drift was ~0.5 s
-    print(f"\n!! talk.mp4 is {tl:.2f}s but keeps.json adds up to {DUR:.2f}s ({tl - DUR:+.2f}s): captions and cards drift off the voice"
-          " and the film ends before the voice does — re-run prep.sh with render_talk.py v1.10 (frame-exact cuts)")
-tail, how = voice_tail()
-if tail is not None:
-    print(f"\nending: {tail:.2f}s after the last word ({how}; target 0.8-1.5 s)")
-    if getattr(spec, "END_TAIL", 0):
-        print(f"  + END_TAIL {spec.END_TAIL:.1f}s held end card (recap) after that, music only")
-    if tail < 0: print("  !! the voice is still talking when the film ends — the last word is cut off; re-run prep.sh (v1.10)")
-    elif tail < 0.6: print("  !! the film stops on the last syllable — re-run prep.sh (cuts.py keeps a 1 s tail since v1.10) or TAIL_PAD=1.2")
+report_audio_timing(original=True)
 # v2.8 golden 3 s: frame 0 must carry a hook, and the first 3 s must already move
-first = min(spec.CARDS, key=lambda c: c["t0"])
+first = min(spec.CARDS, key=lambda c: c["t0"], default=None)
 ev3 = [t for t in ev if t < 3.0] + ([0.7] if spec.MODES[0][1] == "FULL" else [])   # build.py opens on a camera settle (0-1.4 s)
-print(f"opening: first card at {m(first['t0']):.2f}s ({first['kind']}), {len(ev3)} visual events in the first 3 s"
-      + ("" if m(first["t0"]) <= 0.35 and len(ev3) >= 2 else "  !! frame 0 needs a hook and the first 3 s at least 2 changes"))
+if first:
+    print(f"opening: first card at {m(first['t0']):.2f}s ({first['kind']}), {len(ev3)} visual events in the first 3 s"
+          + ("" if m(first["t0"]) <= 0.35 and len(ev3) >= 2 else "  !! frame 0 needs a hook and the first 3 s at least 2 changes"))
+else:
+    print("opening: no card; check the first shot against the original recipe")
 
 print("\nvariety:")
 # the same footage or photo twice in one film reads as padding (user: "真实的视频、图片素材尽量不要重复")

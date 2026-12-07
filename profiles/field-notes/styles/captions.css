@@ -1,0 +1,9 @@
+/* The caption composition has a separate stylesheet. */
+.ct {
+  color: #f3f7f3;
+  background: #18382f;
+  border-left: 6px solid #a4ddca;
+  border-radius: 2px;
+  padding: 8px 22px 12px;
+  text-shadow: none;
+}

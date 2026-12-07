@@ -13,18 +13,20 @@
 // volumes written in build.py keep their meaning. Files are written into the PROJECT (hf/assets/sfx), never into
 // the skill repo: library sounds are licensed for use in videos, not for redistribution.
 //   usage (in the project dir, after source env.sh):  node $SKILL/scripts/sfx_pack.mjs
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { skillPath } from "./skill-path.mjs";
 
-const lib = join(process.env.MEDIA_USE_AUDIO || `${process.env.HOME}/.claude/skills/media-use/audio/scripts`, "lib/heygen.mjs");
-const { searchSounds, heygenAuthHeaders, downloadTo } = await import(lib);
-const LIBDIR = `${process.env.HOME}/.claude/skills/media-use/audio/assets/sfx`;
+const lib = join(process.env.MEDIA_USE_AUDIO || skillPath("media-use/audio/scripts"), "lib/heygen.mjs");
+const { searchSounds, heygenAuthHeaders, downloadTo } = await import(pathToFileURL(lib));
+const LIBDIR = skillPath("media-use/audio/assets/sfx");
 const OUT = "hf/assets/sfx", RAW = "src/sfx_raw";
 mkdirSync(OUT, { recursive: true }); mkdirSync(RAW, { recursive: true });
 const SKILL = join(import.meta.dirname, "..");
 // the rest of the library still backs every other name (make.sh copies it only when the folder is new)
-for (const f of spawnSync("ls", [LIBDIR], { encoding: "utf8" }).stdout.split("\n").filter((x) => x.endsWith(".mp3") || x === "CREDITS.md"))
+for (const f of readdirSync(LIBDIR).filter((x) => x.endsWith(".mp3") || x === "CREDITS.md"))
   if (!existsSync(join(OUT, f))) copyFileSync(join(LIBDIR, f), join(OUT, f));
 for (const f of ["swipe-digital.mp3", "shutter.mp3"]) if (!existsSync(join(OUT, f))) copyFileSync(join(SKILL, "assets/sfx", f), join(OUT, f));
 const ff = (n) => (process.env.FFBIN ? join(process.env.FFBIN, n) : n);

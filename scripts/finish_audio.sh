@@ -8,8 +8,8 @@ set -e
 IN="${1:A}"; OUT="${2:A}"
 SKILL="${0:A:h:h}"; source "$SKILL/scripts/env.sh" >/dev/null
 J=$(ffmpeg -hide_banner -nostats -i "$IN" -vn -af loudnorm=I=-14.5:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | sed -n '/{/,/}/p')
-P=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print(f\"measured_I={d['input_i']}:measured_TP={d['input_tp']}:measured_LRA={d['input_lra']}:measured_thresh={d['input_thresh']}:offset={d['target_offset']}\")" "$J")
+AUDIO_FILTER=$(python3 -I "$SKILL/scripts/loudnorm_filter.py" -14.5 -1.5 11 <<< "$J")
 ffmpeg -hide_banner -loglevel error -y -i "$IN" -map 0 -c:v copy \
-  -af "loudnorm=I=-14.5:TP=-1.5:LRA=11:${P}:linear=true,aresample=48000" -c:a aac -b:a 256k -movflags +faststart "$OUT"
+  -af "$AUDIO_FILTER" -c:a aac -b:a 256k -movflags +faststart "$OUT"
 echo "-> $OUT"
 zsh "$SKILL/scripts/deliver_check.sh" "$OUT"

@@ -2,9 +2,9 @@
 
 # Claude Video 剪辑
 
-**让 Claude Code 把一条真人竖屏口播，自动剪成有质感的短视频。**
+**用 Codex、Claude Code 或其他本地 AI，把口播和 Vlog 剪成竖屏短片。**
 
-[![Claude Code Skill](https://img.shields.io/badge/Claude_Code-Skill-F0B44C)](https://claude.com/claude-code) [![HyperFrames](https://img.shields.io/badge/render-HyperFrames-555)](https://hyperframes.heygen.com) ![1080×1920](https://img.shields.io/badge/video-1080×1920-555) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-555)
+[![Codex Skill](https://img.shields.io/badge/Codex-Skill-285449)](https://developers.openai.com/codex/skills/) [![Claude Code Skill](https://img.shields.io/badge/Claude_Code-Skill-F0B44C)](https://claude.com/claude-code) [![HyperFrames](https://img.shields.io/badge/render-HyperFrames-555)](https://hyperframes.heygen.com) ![1080×1920](https://img.shields.io/badge/video-1080×1920-555) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-555)
 
 [安装](#安装) · [开始剪第一条](#开始剪第一条) · [完整流程](#完整流程) · [组件一览](#组件一览) · [质量门槛](#质量门槛) · [常见问题](#常见问题)
 
@@ -12,9 +12,13 @@
 
 ---
 
-质量对标「小Lin说」：本人出镜为主，配真实视频素材、原文截图、信息卡片和图表，统一的频道外观，音乐铺底、人声清楚，最后用 [HyperFrames](https://hyperframes.heygen.com) 渲染成 1080×1920 的 MP4。
+`talking-head-autoedit` 提供本地转录、粗剪、人脸跟踪、字幕、信息卡、音频处理和 HyperFrames 渲染。新片默认使用**作者原版**：对标「小Lin说」，以真人讲述为主，配真实资料、近黑金色图解和人声优先的混音，输出 1080×1920 MP4。
 
-这个仓库是一个 **Claude Code Skill**（`talking-head-autoedit`）。装好以后，在 Claude Code 里说一句「帮我剪这个视频 /路径/原片.MOV」，Claude 会按这里写好的流程，从转录一直做到渲染、测量和交付说明。不需要读过任何之前的对话：所有规则、组件、检查和踩过的坑都在仓库里。
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 复现作者原版 | [完整工作流](ORIGINAL_WORKFLOW.md) · [原版剪辑要求](references/requirements.md) · [原版评分表](references/qa-rubric.md) |
+| 用自己的镜头节奏、字幕和声音开片 | [创作者风格指南](references/creator-profiles.md) · [可运行的「田野笔记」风格包](profiles/field-notes/) |
+| 接入其他 AI 或继续开发工具 | [AI 入口](SKILL.md) · [维护说明](AGENTS.md) · [MIT 许可证](LICENSE) |
 
 ## 目录
 
@@ -23,13 +27,15 @@
 - **设计规格**：[频道外观](#频道外观) · [版面](#版面) · [组件一览](#组件一览) · [spec.py：一条片子的剪辑方案](#specpy一条片子的剪辑方案)
 - **素材与质量**：[素材与授权](#素材与授权) · [质量门槛](#质量门槛)
 - **参考**：[常见问题](#常见问题) · [目录结构](#目录结构)
-- **维护**：[在另一个 Claude 账号上复现](#在另一个-claude-账号上复现) · [按自己的频道调整](#按自己的频道调整) · [版本与致谢](#版本与致谢)
+- **维护**：[换一台 Mac 复现](#换一台-mac-复现) · [按自己的频道调整](#按自己的频道调整) · [版本与致谢](#版本与致谢)
 
 ---
 
 ## 概览
 
 ### 它会做什么
+
+下列画面、节奏和声音标准对应作者原版。其他频道可在自己的风格包中选择适用的做法。
 
 **剪辑**
 
@@ -38,7 +44,7 @@
 | 判断素材类型 | 口播 / Vlog / 空镜 / 混合，各用不同的打法（`classify.py`） |
 | 粗剪 | 本地 mlx-whisper 词级转录；按静音表去停顿（不剪坏字），句尾保留一拍；整帧对齐，人声、画面、字幕不漂移；`trim_suggest.py` 列出重复、口头禅、重说的句子供你决定 |
 | 字幕 | 白色单行无衬线、柔和阴影；按词边界断行；错字、专名、口误逐条修正；屏幕上已显示的同一句话自动隐藏 |
-| 查证 | 口播里的每个事实和数字都 WebSearch 查证；查不到的不放大、不编 |
+| 查证 | 口播里的每个事实和数字都 联网检索 查证；查不到的不放大、不编 |
 
 **画面**
 
@@ -55,15 +61,15 @@
 
 | 环节 | 做法 |
 | --- | --- |
-| 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（按手机外放测量选曲、按结构换曲），说话时比人声低约 14 dB、停顿和关键处抬起；音效少量、落在动作上 |
+| 声音 | 人声两遍响度标准化；HeyGen 曲库配乐（按手机外放测量选曲、按结构换曲），说话时比人声低约 20 dB、停顿和关键处抬起；音效少量、落在动作上 |
 | 自检 | `pace.py`（节奏、开头 3 秒、素材重复）、HyperFrames 检查、逐卡截帧、阅读时间与字压图检查、排版自审（`layout_audit.cjs`，含动画过程）、50 条必过项、渲染后测响度 |
 | 交付 | 渲染 MP4（带版本号，不覆盖旧版）+ `交付说明.md`；交付后按规则清理中间文件（列清单、两次确认） |
 
 ### 适用范围
 
-- **素材**：自己拍的竖屏口播（DJI、手机都行），单条或多段；也能剪生活 Vlog（另一套打法）。横屏有人物的会按人脸裁成竖屏。
+- **素材**：自己拍的竖屏口播（DJI、手机都行），单条或多段；也能剪生活 Vlog、无对白的观察记录和静音空镜。横屏有人物的会按人脸裁成竖屏。
 - **电脑**：macOS + Apple 芯片（人脸跟踪用 Vision，转录用 mlx-whisper）。约 10 GB 空闲空间（模型、浏览器、渲染缓存）。
-- **工具**：[Claude Code](https://claude.com/claude-code)、Homebrew、Node 18+、Xcode 命令行工具。
+- **工具**：Codex、Claude Code 或可在本机执行命令的 AI；Node.js 22.19+、npm、FFmpeg、Xcode 命令行工具。缺少 FFmpeg 时安装脚本可通过 Homebrew 安装。
 - **账号**：HeyGen 账号（免费即可，用来检索配乐曲库）。不登录也能剪，只是没有配乐。
 - **不做**：封面、数字人；不用 AI 生成真实人物、真实事件、新闻或证据（AI 图只作可选的概念插图）。
 
@@ -73,24 +79,33 @@
 
 ### 安装
 
-**1. 把仓库放到 Claude Code 的 skills 目录**（文件夹名必须是 `talking-head-autoedit`）：
+**1. 安装技能。** Codex 的个人技能目录为 `~/.agents/skills`。在 macOS 终端执行：
 
-```bash
-git clone https://github.com/delu543/claude-video-edit.git ~/.claude/skills/talking-head-autoedit
+```sh
+SKILL="$HOME/.agents/skills/talking-head-autoedit"
+mkdir -p "$HOME/.agents/skills"
+git clone https://github.com/delu543/claude-video-edit.git "$SKILL"
 ```
 
-> [!NOTE]
-> 仓库目前是私有的；别人要用，需要先在 GitHub 上被加为协作者。
+Claude Code 可将同一仓库克隆到 `~/.claude/skills/talking-head-autoedit`。如果已经在 Claude 安装，可在 Codex 的技能目录中建立指向现有副本的符号链接：
 
-**2. 安装依赖**（可以重复运行，已经装好的会跳过）：
-
-```bash
-zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh
+```sh
+SKILL="$HOME/.claude/skills/talking-head-autoedit"
+mkdir -p "$HOME/.agents/skills"
+ln -s "$SKILL" "$HOME/.agents/skills/talking-head-autoedit"
 ```
 
-它会检查并安装：ffmpeg、HyperFrames CLI 和它的几个 skill（`/hyperframes`、`/media-use`、`/hyperframes-audio` 等）、mlx-whisper 和 large-v3-turbo 模型（约 1.6 GB）、字体（Noto Sans SC 与 Noto Serif SC 的全部所需字重，SIL OFL）、截图用的 Chromium，并编译人脸 / OCR / 人像抠图 / 主体提取的 Swift 小工具。
+同一技能在一个客户端只需一个入口；已有可用链接时直接使用。项目级安装可把仓库放入该项目的 `.agents/skills/talking-head-autoedit`。其他 AI 直接打开仓库根目录的 `SKILL.md`。技能发现规则见 [OpenAI 官方文档](https://developers.openai.com/codex/skills/)。
 
-**3. 登录 HeyGen**（配乐曲库，免费）：
+**2. 安装本地剪辑依赖。** 在同一终端运行：
+
+```sh
+zsh "$SKILL/scripts/setup.sh"
+```
+
+它会检查并安装：ffmpeg、HyperFrames CLI 和它的几个 skill（`hyperframes`、`hyperframes-cli`、`media-use`，兼容旧版独立音频工具）、mlx-whisper 和 large-v3-turbo 模型（约 1.6 GB）、字体（Noto Sans SC 与 Noto Serif SC 的全部所需字重，SIL OFL）、截图用的 Chromium，并编译人脸 / OCR / 人像抠图 / 主体提取的 Swift 小工具。
+
+**3. 使用 HeyGen 在线曲库时登录。** 使用自己的配乐或纯同期声可以跳到依赖检查。
 
 ```bash
 NODE_USE_ENV_PROXY=1 npx hyperframes auth login --device
@@ -101,19 +116,21 @@ NODE_USE_ENV_PROXY=1 npx hyperframes auth login --device
 **4. 确认全部就绪**：
 
 ```bash
-zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
+zsh "$SKILL/scripts/setup.sh" --check
 ```
 
 > [!TIP]
-> 看到 `All set.` 就可以了。某台电脑上的工具在特殊位置时，把路径写进 `~/.config/talking-head-autoedit/env.local.sh`（`export FFBIN=…`、`export ASR_PY=…`、`export WHISPER_MODEL=…`），不要改仓库里的 `env.sh`。
+> `--check` 检查本地依赖，缺项返回非零退出码。看到 `All set.` 表示本地工具已就绪。某台电脑上的工具在特殊位置时，把路径写进 `~/.config/talking-head-autoedit/env.local.sh`（例如 `FFBIN`、`ASR_PY`、`WHISPER_MODEL`）。`THAE_SKILLS_DIR` 可指向 HyperFrames 各技能的上一级目录，`THAE_PYTHON` 可指定创建新虚拟环境的解释器。
 
 ### 开始剪第一条
 
-在任意文件夹打开 Claude Code，说：
+在 Codex 中打开你的工作目录，输入 `$talking-head-autoedit`；如果刚安装后未显示，重新打开会话。也可以在 Claude Code 或其他已加载本技能的 AI 中直接给出素材路径。
 
-> 用 talking-head-autoedit 把 /Users/you/Downloads/口播.MOV 剪好
+> 用 $talking-head-autoedit 按作者原版剪这条口播。原片在 ~/Movies/口播.mov，成片放进一个新工程。
 
-或者直接说「帮我剪这个视频」并拖入文件。Claude 会：
+> 用「田野笔记」剪这段工作台记录。保留现场声和完整动作，把我的字幕样式留在这个工程，下次继续用。
+
+手工准备工程时可运行 `python3 -I "$SKILL/scripts/new_project.py" "../我的第一条"`，或追加 `--profile field-notes`。之后 AI 会：
 
 1. 新建一个工程文件夹，跑准备脚本（约 3～5 分钟）；
 2. 修字幕、查证、按内容找素材、写剪辑方案 `spec.py`；
@@ -121,11 +138,11 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 4. 渲染（5 分钟的片子约 20 分钟）并测响度；
 5. 交给你成片和 `交付说明.md`。
 
-中途你随时可以看截图提意见；提过的要求请让 Claude 整理进 `references/requirements.md`，以后每条片子都会遵守。想自己预览或微调，可以 `npx hyperframes preview --background` 打开 Studio。
+中途你随时可以看截图提意见；希望长期复用的选择可以写回自己的风格包。想自己预览或微调，可以 `npx hyperframes preview --background` 打开 Studio。
 
 ### 完整流程
 
-详细步骤在 [`SKILL.md`](SKILL.md)（Claude 实际执行的就是它）。概览：
+作者方案的详细步骤见[完整工作流](ORIGINAL_WORKFLOW.md)。自定义工程从 [SKILL.md](SKILL.md) 进入自己的方案。
 
 **准备与查证**
 
@@ -134,7 +151,7 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | 0 | 判断素材类型 | `scripts/classify.py` |
 | 1 | 准备：代理、转录、去停顿、人声处理、人脸跟踪 | `scripts/prep.sh 原片 工程目录` |
 | 2 | 修字幕（不确定的截短片段重识别） | `scripts/asr.py`，写进 spec 的 `FIX` |
-| 3 | 查证事实和数字 | WebSearch，记进 `plan.md` |
+| 3 | 查证事实和数字 | 联网检索，记进 `plan.md` |
 
 **结构、素材与方案**
 
@@ -162,7 +179,7 @@ zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check
 | 12 | 渲染前评分 | [`references/qa-rubric.md`](references/qa-rubric.md) |
 | 13 | 渲染 + 测量 | `npx hyperframes render -q delivery`，`scripts/deliver_check.sh` |
 | 14 | 交付说明 | `交付说明.md` |
-| 15 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `SKILL.md` 第 15 步 |
+| 15 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `ORIGINAL_WORKFLOW.md` 第 15 步 |
 
 ---
 
@@ -279,7 +296,7 @@ CARDS = [
 
 ### 质量门槛
 
-渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：先看清晰度、再看丰富度、最后看统一性；50 条必过项全部通过（排版自审没有严重事件）、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
+作者原版在渲染前按 [`references/qa-rubric.md`](references/qa-rubric.md) 自检：先看清晰度、再看丰富度、最后看统一性；50 条必过项全部通过（排版自审没有严重事件）、100 分评分 ≥ 85 才渲染。几条最容易出问题的：
 
 - 每个素材卡回答"必要 / 优质 / 匹配"（spec 里写 `why=`），答不上就替换或删除。
 - 动画表达文案里的关系（从少到多、从小到大、从弱到强、从乱到清、两者差距），每个重要动画做完都截帧核对。
@@ -315,7 +332,9 @@ CARDS = [
 <summary><strong>展开目录树</strong></summary>
 
 ```
-SKILL.md                    Claude 执行的流程（一页总纲、文档地图、步骤、默认值）
+SKILL.md                    Codex、Claude Code 和其他 AI 的任务入口
+ORIGINAL_WORKFLOW.md        原版总纲、文档地图、步骤和默认值
+profiles/field-notes/       创作者风格示例，含工程模板与独立样式
 README.md                   本文件
 references/
   requirements.md           剪辑原则（当前规则）← 每次开工先读
@@ -353,40 +372,34 @@ local/                      （不进仓库）本机的原话记录、真实片�
 
 ## 维护
 
-### 在另一个 Claude 账号上复现
+### 换一台 Mac 复现
 
-这个仓库就是全部：代码、样式、规则（`references/`）、流程（`SKILL.md`）、模板都在里面。换一台 Mac、换一个 Claude 账号，按下面做就能得到同样的效果：
-
-1. **克隆到 skills 目录**：`git clone https://github.com/delu543/claude-video-edit.git ~/.claude/skills/talking-head-autoedit`（文件夹名必须是 `talking-head-autoedit`）。
-2. **安装依赖**：`zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh`。它会装 ffmpeg、HyperFrames CLI 和它的 skills（`/hyperframes`、`/hyperframes-core`、`/hyperframes-cli`、`/media-use`、`/hyperframes-audio`）、mlx-whisper 与模型、两套字体的全部字重、Chromium，并编译 Vision 小工具（人脸、OCR、人像抠图、主体提取）。
-3. **登录 HeyGen**（配乐曲库和音效包）：`NODE_USE_ENV_PROXY=1 npx hyperframes auth login --device`。
-4. **检查**：`zsh ~/.claude/skills/talking-head-autoedit/scripts/setup.sh --check`，看到 `All set.`。
-5. **开剪**：在 Claude Code 里说"用 talking-head-autoedit 把 /路径/原片.MOV 剪好"。Claude 会先读 `SKILL.md` 和 `references/requirements.md`，那里是全部剪辑标准。
+按[安装](#安装)选择客户端，将 `SKILL` 指向工具仓库。运行 `setup.sh --check` 检查依赖。原版使用随仓库提供的模板与质量标准；自定义频道带上自己的风格包。要复现一条已有的片子，还需要同一版工具、原工程的 `spec.py`、样式、素材及字体。记录所用提交可运行 `git -C "$SKILL" rev-parse HEAD`。
 
 **不在仓库里、按机器或个人不同的东西**：
 - `~/.config/talking-head-autoedit/env.local.sh`：本机工具的特殊路径（可选）。
-- `local/`（被 `.gitignore` 排除）：原话记录、真实片子示例、截图，只留在原作者电脑上；对应的规则已经整理进 `references/`。
+- `local/`（被 `.gitignore` 排除）：当前版本的私人记录、原片工程和截图保存在本机；通用规则整理在 `references/`。
 - 第一次使用时自动下载的缓存：字体、图标集（`npm pack @iconify-json/*`，按需）、Whisper 模型、每条片子的素材和配乐。
-- Claude 账号自己的全局指令（`~/.claude/CLAUDE.md`）不影响剪辑效果；剪辑需要遵守的要求都写在仓库里。
+- 创作者的 `PROFILE.md`、素材和成片放在自己的工程内。可以单独分享风格包。
 
 > [!NOTE]
 > 概念插图是可选功能，需要 MiniMax API Key（主体素材可再加 OpenAI Key，放在 `OPENAI_API_KEY` 或 `~/.config/openai/api_key.env`）：放在环境变量 `MINIMAX_API_KEY`，或写进 `MINIMAX_ENV_FILE` 指向的文件（默认 `~/.config/minimax/api_key.env`）。没有 Key 时其余流程不受影响。付费调用，默认每条片子 8～15 张，仅 MiniMax 不超过 $0.15，用到 OpenAI 不超过 $0.60。
 
 > [!IMPORTANT]
-> **维护规则**：每次改进都同步更新整个仓库——脚本、样式、`SKILL.md`、`references/`、模板、`setup.sh`、本 README——然后推送，保证别人照着仓库就能达到当前效果。
+> 修改共享工具时同步更新受影响的脚本、文档和测试。增加个人风格时提交自己的风格目录。
 
 ### 按自己的频道调整
 
-- **换频道外观**（所有片子）：改 `scripts/editorial.css` 和 `references/design-system.md`。上半部分只作用于根页面（底色、头像圈），`/* ==== CARDS:` 以下作用于卡片和素材窗口。
+- **换频道外观**：复制 [field-notes](profiles/field-notes/) 风格包，编辑自己的样式和 `PROFILE.md`。共用引擎从工程里加载这些文件。
 - **某一条片子的微调**：写在工程里的 `styles/look.css`（默认留空）。
 - **点名的事物配本尊**：说到哪所学校、哪家公司、哪个城市，就找那个具体事物的授权画面，不用泛泛的同类镜头。
 - **非画不可的专业图解**：工程里写 `scenes.py`，spec 用 `kind="scene", fn="函数名"`；每片最多一两个，用同一套颜色字体。
 - **换对标对象**：用 `scripts/benchmark/` 重新实测，更新 `benchmark-xiaolin.md`。
-- **记下新要求**：整理成通用规则写进 `references/requirements.md`，违反过的加进 `qa-rubric.md` 必过项，踩过的坑写进 `pitfalls.md`；原话和某条片子的具体经过放本机 `local/`，不进仓库。旧外观需要原样重出时，spec 写 `package="hud"`。
+- **记下新要求**：频道偏好写入自己的 `PROFILE.md`，试剪满意后带入下一条。原版维护者按 [ORIGINAL_WORKFLOW.md](ORIGINAL_WORKFLOW.md) 更新原版规则。
 
 ### 版本与致谢
 
 - 修改历史见仓库的提交记录。新的要求整理成规则写进 `references/requirements.md`；原话和具体经过只留在本机的 `local/`。
 - 手绘线条：[rough.js](https://roughjs.com)（MIT，`scripts/vendor/`，构建时生成、固定种子）。图标（可选）：[game-icons.net](https://game-icons.net)（CC BY 3.0）、Material Symbols（Apache-2.0），按需下载、不进仓库。
 - 渲染：[HyperFrames](https://hyperframes.heygen.com)（HeyGen）。转录：[mlx-whisper](https://github.com/ml-explore/mlx-examples)（Whisper large-v3-turbo）。素材：[Mixkit](https://mixkit.co)、[Wikimedia Commons](https://commons.wikimedia.org)。字体：Noto Sans SC / Noto Serif SC（[@fontsource](https://fontsource.org)，SIL OFL）。
-- 本仓库未附开源许可证；第三方素材各自遵循其授权。
+- 仓库原创代码和文档采用 [MIT 许可证](LICENSE)。欢迎 fork、修改、再发布和商用，分发时保留版权和许可声明。第三方脚本、音效、字体及下载素材沿用各自许可证，见 [rough.js 声明](scripts/vendor/rough.LICENSE) 和[内置音效来源](assets/sfx/CREDITS.md)。

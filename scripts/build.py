@@ -101,6 +101,8 @@ def mode_at(t):
     return cur
 
 face = json.load(open(os.path.join(ROOT, "src/face.json")))
+if not face and any(is_circle(mode) for _, mode in MODES):
+    sys.exit("No tracked face for the avatar. Check src/face.json or choose FULL / GFX for this footage.")
 FT = [f["t"] for f in face]
 def smooth(key, scale, win=4):
     v = [f[key] * scale for f in face]
@@ -119,6 +121,8 @@ def fh_at(t):
         else: hi = mid
     return FHt[lo]
 def face_at(t):
+    if not FT:
+        return 540, 960  # full-frame footage without a presenter zooms about its centre
     if t <= FT[0]: return FX[0], FY[0]
     if t >= FT[-1]: return FX[-1], FY[-1]
     lo, hi = 0, len(FT) - 1
@@ -138,7 +142,7 @@ DRIFT, DRIFT_T = 0.022, 7.0   # slow push-in: +2.2% over 7 s, reset on every ref
 
 OPEN_SETTLE = 1.4   # v2.8 golden 3 s: the film opens already in motion -- slightly pushed in, settling
 def full_scale(t):
-    k = (1 + 0.07 * (1 - ease_io(t / OPEN_SETTLE))) if t < OPEN_SETTLE and spec.MODES[0][1] == "FULL" else 1.0
+    k = (1 + STYLE.get("opening_push", 0.07) * (1 - ease_io(t / OPEN_SETTLE))) if t < OPEN_SETTLE and spec.MODES[0][1] == "FULL" else 1.0
     return k * _full_scale(t)
 
 def _full_scale(t):
@@ -237,6 +241,8 @@ def screen_text(a, b, text):
 SFX = []
 VOICE_LED_DROP = ("whoosh", "swipe-digital", "whoosh-cinematic", "impact-bass-1", "impact-bass-2", "riser", "glitch-1", "glitch-3")
 def sfx(t, name, vol, lead=0.0):
+    if STYLE["sfx"] == "none":
+        return
     if STYLE["sfx"] == "voice-led":    # v2.11: a talk, not a trailer: no air moves or booms; only small touches tied to something being drawn or marked
         if name in VOICE_LED_DROP: return
         vol *= 0.7
@@ -1627,8 +1633,8 @@ def make_grain():
     rng = _r.Random(11); w, h = 360, 640
     im = Image.new("L", (w, h)); im.putdata([int(128 + rng.gauss(0, 46)) for _ in range(w * h)])
     im.save(out)
-def look_css():
-    p = os.path.join(ROOT, "styles", "look.css")
+def look_css(name="look.css"):
+    p = os.path.join(ROOT, "styles", name)
     return open(p).read() if os.path.exists(p) else ""
 try:
     import scenes as PROJECT_SCENES   # the project's own hand-designed scenes (scenes.py next to spec.py)
@@ -1802,7 +1808,7 @@ def cap_html(caps):
 .ct {{ display:inline-block; padding:6px 22px 10px; font-family:'Noto Sans SC'; font-weight:{ {"keyword": 800, "vlog": 900}.get(STYLE["captions"], 600) }; font-size:{ {"keyword": 60, "vlog": 58}.get(STYLE["captions"], 56) }px; line-height:1.18; color:#F7F6F2; letter-spacing:.01em;
   text-shadow:0 2px 2px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.55),0 6px 28px rgba(0,0,0,.45); }}
 .ct .k {{ font-style:normal; color:{ {"keyword": LIME, "vlog": "#FFD84A"}.get(STYLE["captions"], "inherit") }; {"font-size:1.16em;" if STYLE["captions"] == "vlog" else ""} }}
-</style>
+{look_css("captions.css")}</style>
 <div id="root" data-composition-id="captions" data-width="1080" data-height="1920">
 {chr(10).join(rows)}
 </div>
@@ -2115,13 +2121,17 @@ def main():
         b = m(spec.CHAPTERS[i + 1][1]) if i + 1 < len(spec.CHAPTERS) else FILM
         comps[cid] = Comp(cid, a, b)
         bounds.append((cid, a, b))
-    read_time_pass()
-    material_gate()
-    first = min(spec.CARDS, key=lambda c: c["t0"])
-    if m(first["t0"]) <= 0.35 and first["kind"] == "hook":
+    if STYLE.get("auto_read_time", True):
+        read_time_pass()
+    original_review = not os.path.isfile(os.path.join(ROOT, "PROFILE.md"))
+    if original_review:
+        material_gate()
+    first = min(spec.CARDS, key=lambda c: c["t0"], default=None)
+    if first and m(first["t0"]) <= 0.35 and first["kind"] == "hook":
         first["_instant"] = True   # v2.8: frame 0 already carries the hook (feeds autoplay frame 0 first)
-    elif EDITORIAL:
-        print(f"!! opening: the first card lands at {m(first['t0']):.2f}s -- frame 0 shows no hook; start a headline at 0 (golden 3 s)")
+    elif EDITORIAL and original_review:
+        first_time = f"{m(first['t0']):.2f}s" if first else "no card"
+        print(f"!! opening: first card: {first_time} -- frame 0 shows no hook; start a headline at 0 (golden 3 s)")
     HAND = ("board", "hook", "question2", "trend", "number", "stat2", "versus")
     for i, cd in enumerate(spec.CARDS):   # v2.7: back-to-back cards in the same layout hand over in depth
         nx = spec.CARDS[i + 1] if i + 1 < len(spec.CARDS) else None

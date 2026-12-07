@@ -1,0 +1,4 @@
+interface:
+  display_name: "口播与 Vlog 剪辑"
+  short_description: "按作者原版或自己的频道风格剪辑口播、现场记录和多段 Vlog"
+  default_prompt: "使用 $talking-head-autoedit 把我的素材剪成竖屏短片，沿用当前工程的风格。"

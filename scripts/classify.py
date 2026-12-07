@@ -11,7 +11,7 @@ Types
   mixed        : talking-head takes plus location clips -> explainer recipe with vlog inserts
 The numbers are heuristics measured on the user's own material; report the signals, and ask only when
 confidence < 0.6."""
-import glob, json, os, subprocess, sys
+import glob, json, os, subprocess, sys, tempfile
 
 EXT = (".mp4", ".mov", ".m4v", ".mts")
 FF = os.environ.get("FFBIN", "")
@@ -54,15 +54,19 @@ def speech_ratio(f, dur):
 
 def face_ratio(f, dur):
     """share of sampled frames with a face (Vision), sampled every 2 s over the first 5 min"""
-    out = "/tmp/_thae_face.json"
     tool = os.path.join(os.environ.get("THAE_BIN", ""), "face")
     if not os.path.exists(tool):
         return None
-    subprocess.run([tool, f, "2.0", out], capture_output=True, text=True)
-    try:
-        n = len(json.load(open(out)))
-    except Exception:
-        return None
+    with tempfile.TemporaryDirectory() as folder:
+        out = os.path.join(folder, "faces.json")
+        result = subprocess.run([tool, f, "2.0", out], capture_output=True)
+        if result.returncode:
+            return None
+        try:
+            with open(out) as data:
+                n = len(json.load(data))
+        except (OSError, ValueError):
+            return None
     return min(1.0, n / max(1, int(min(dur, 300) / 2)))
 
 def main():

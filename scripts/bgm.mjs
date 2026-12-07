@@ -8,14 +8,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-
-const lib = join(process.env.MEDIA_USE_AUDIO || `${process.env.HOME}/.claude/skills/media-use/audio/scripts`, "lib/heygen.mjs");
-const { searchSounds, heygenAuthHeaders, heygenMessage, downloadTo } = await import(lib);
+import { pathToFileURL } from "node:url";
+import { skillPath } from "./skill-path.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const query = args.find((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--")));
 if (!query) { console.error('usage: bgm.mjs "<mood>" [--pick k] [--dur s] [--start s] [--out path]'); process.exit(2); }
+const lib = join(process.env.MEDIA_USE_AUDIO || skillPath("media-use/audio/scripts"), "lib/heygen.mjs");
+const { searchSounds, heygenAuthHeaders, heygenMessage, downloadTo } = await import(pathToFileURL(lib));
 const ff = (n) => (process.env.FFBIN ? join(process.env.FFBIN, n) : n);
 
 let results;
