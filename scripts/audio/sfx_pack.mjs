@@ -12,12 +12,12 @@
 // Every file is trimmed, filtered (rumble and hiss out) and loudness-matched to the sound it replaces, so the
 // volumes written in build.py keep their meaning. Files are written into the PROJECT (hf/assets/sfx), never into
 // the skill repo: library sounds are licensed for use in videos, not for redistribution.
-//   usage (in the project dir, after source env.sh):  node $SKILL/scripts/sfx_pack.mjs
+//   usage (in the project dir, after source env.sh):  node $SKILL/scripts/audio/sfx_pack.mjs
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { skillPath } from "./skill-path.mjs";
+import { skillPath } from "../skill-path.mjs";
 
 const lib = join(process.env.MEDIA_USE_AUDIO || skillPath("media-use/audio/scripts"), "lib/heygen.mjs");
 const { searchSounds, heygenAuthHeaders, downloadTo } = await import(pathToFileURL(lib));

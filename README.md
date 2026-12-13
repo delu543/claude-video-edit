@@ -48,7 +48,7 @@
 | 环节 | 做法 |
 | --- | --- |
 | 判断素材类型 | 口播 / Vlog / 空镜 / 混合，各用不同的打法（`classify.py`） |
-| 粗剪 | 本地 mlx-whisper 词级转录；按静音表去停顿（不剪坏字），句尾保留一拍；整帧对齐，人声、画面、字幕不漂移；`trim_suggest.py` 列出重复、口头禅、重说的句子供你决定 |
+| 粗剪 | 本地 mlx-whisper 词级转录；按静音表去停顿（不剪坏字），句尾保留一拍；整帧对齐，人声、画面、字幕不漂移；`scripts/editing/trim_suggest.py` 列出重复、口头禅、重说的句子供你决定 |
 | 字幕 | 白色单行无衬线、柔和阴影；按词边界断行；错字、专名、口误逐条修正；屏幕上已显示的同一句话自动隐藏 |
 | 查证 | 口播里的每个事实和数字都 联网检索 查证；查不到的不放大、不编 |
 
@@ -59,7 +59,7 @@
 | 版式 | 本人全屏 ↔ 圆形头像 + 素材 / 图解 ↔ 无人画面。**不上下分屏**；人脸跟踪保证头像里是完整的头；内容区和字幕线由头像位置自动算出，四个角留同样的空隙 |
 | 标题字 | 衬线展示体（和无衬线字幕一眼可分），按句子结构排版（一行带金线 / 小字铺垫 + 大字落点 / 两行夹细线 / 三行沿金色竖线），关键词说到时画手写下划线；每行保证阅读时间 |
 | 画面 | 2.5D 舞台场景（`stage.py`）：档案照抠图立在前景、名画挂进画框推进笔触、拍立得；人物和关系用轻细线粉笔画，动作就是文意（一个 → 几个 → 一大批落下；一小一大 → 拿起同一把枪 → 变成一样高）；镜头推拉带景深 |
-| 按内容定的素材（可选） | 点名的实体落到本尊（真实素材，或把真实图标合成到生成物件上）；通用物件只作比喻；美术风格每条片子按内容选（炭笔 / 粉笔、照真实截帧画的彩色漫画、暖色插画、网上现成素材抠图），入场像被画出来（`enter="sketch"` / `"build"`）。讲到具体节目时用它本身的画面：原片插在说话间隙（`INSERTS`，带原声），拿不到就用官方 1080p 截帧（`stitch_quads.py`）；照片与实拍之间交叉溶解；照片做成相框落下、两三张做成拼贴（质感打法见 references/finish-playbook.md）。主体用 OpenAI gpt-image-2，次要物件用 MiniMax image-01（`art_assets.py`）。频道调性不变（近黑底 + 金色），品牌色只在品牌自己的标识上；真实照片不染色，能实拍就实拍；人工检查、透明提取、拆层后才进片子，按文意运动，素材不叠压。证据只用真实来源，不生成能当真照片的写实人物 |
+| 按内容定的素材（可选） | 点名的实体落到本尊（真实素材，或把真实图标合成到生成物件上）；通用物件只作比喻；美术风格每条片子按内容选（炭笔 / 粉笔、照真实截帧画的彩色漫画、暖色插画、网上现成素材抠图），入场像被画出来（`enter="sketch"` / `"build"`）。讲到具体节目时用它本身的画面：原片插在说话间隙（`INSERTS`，带原声），拿不到就用官方 1080p 截帧（`scripts/footage/stitch_quads.py`）；照片与实拍之间交叉溶解；照片做成相框落下、两三张做成拼贴（质感打法见 references/finish-playbook.md）。主体用 OpenAI gpt-image-2，次要物件用 MiniMax image-01（`scripts/footage/art_assets.py`）。频道调性不变（近黑底 + 金色），品牌色只在品牌自己的标识上；真实照片不染色，能实拍就实拍；人工检查、透明提取、拆层后才进片子，按文意运动，素材不叠压。证据只用真实来源，不生成能当真照片的写实人物 |
 | 真实素材 | 只在"必要 / 优质 / 匹配"三问都答得上时用：可商用动态视频（Mixkit）、授权照片（Wikimedia Commons）、权威原文截图 + 荧光笔高亮；用了就包装，不生硬贴图 |
 | 留存与收藏 | 第 0 帧就有点明主题的钩子、画面在动、声音就位；讲到"几个"给路线图，讲到做法加方法标签；结尾一张结构化记忆卡（名称 = 动作 + 动作 + 升华 + 提问），最后一个字后停留几秒供截图 |
 
@@ -164,9 +164,9 @@ zsh "$SKILL/scripts/setup.sh" --check
 | 步 | 做什么 | 命令 / 文件 |
 | --- | --- | --- |
 | 4 | 内容地图与结构 | [`references/structure.md`](references/structure.md) |
-| 5 | 真实素材：视频、照片、原文截图 | `mixkit.py`、`commons.py`、`crop.cjs` + `news_ocr.py` |
+| 5 | 真实素材：视频、照片、原文截图 | `scripts/footage/mixkit.py`、`scripts/footage/commons.py`、`crop.cjs` + `scripts/footage/news_ocr.py` |
 | 6 | 写剪辑方案 | `spec.py`（见下文） |
-| 6.5 | 概念插图（可选）：清单 → 一次批量生成 → 人工检查 → 透明提取 → 拆层 | `scripts/art_assets.py plan / gen / sheet / cut`，清单见 `examples/art_list_example.json` |
+| 6.5 | 概念插图（可选）：清单 → 一次批量生成 → 人工检查 → 透明提取 → 拆层 | `scripts/footage/art_assets.py plan / gen / sheet / cut`，清单见 `examples/art_list_example.json` |
 
 **生成与自检**
 
@@ -290,11 +290,11 @@ CARDS = [
 
 | 类型 | 来源 | 规则 |
 | --- | --- | --- |
-| 动态视频 | Mixkit（`mixkit.py`） | 只用 **Mixkit Stock Video Free License**（可商用）；Restricted License 仅限个人使用，脚本自动跳过。免费片最大 720p，放在横向窗口里 |
-| 照片 | Wikimedia Commons（`commons.py`） | 只收 PD / CC0 / CC BY / CC BY-SA；署名自动标在画面上并写进 `CREDITS.json` |
+| 动态视频 | Mixkit（`scripts/footage/mixkit.py`） | 只用 **Mixkit Stock Video Free License**（可商用）；Restricted License 仅限个人使用，脚本自动跳过。免费片最大 720p，放在横向窗口里 |
+| 照片 | Wikimedia Commons（`scripts/footage/commons.py`） | 只收 PD / CC0 / CC BY / CC BY-SA；署名自动标在画面上并写进 `CREDITS.json` |
 | 原文截图 | 权威媒体、百科（`crop.cjs`） | 只截标题、来源、日期和关键段落；去广告弹窗；画面标注来源 |
 | 配乐 | HeyGen 曲库（`bgm.mjs`） | 需登录；曲名和描述写进交付说明。不用本地模型生成配乐 |
-| 音效 | HyperFrames 自带库、HeyGen 音效库、Freesound CC0（`sfx_pack.mjs`） | 只收可商用授权 |
+| 音效 | HyperFrames 自带库、HeyGen 音效库、Freesound CC0（`scripts/audio/sfx_pack.mjs`） | 只收可商用授权 |
 | 字体 | Noto Sans SC / Noto Serif SC | SIL Open Font License；只打包用到的字 |
 
 > [!IMPORTANT]
@@ -353,19 +353,19 @@ references/
 scripts/
   setup.sh                  新电脑一键安装 / 检查
   env.sh                    找到本机工具（可用 ~/.config/talking-head-autoedit/env.local.sh 覆盖）
-  classify.py prep.sh asr.py cuts.py render_talk.py tmap.py   素材判断、转录、粗剪
-  mixkit.py commons.py commons_video.py stitch_quads.py face_crop.py collage.py crop.cjs news_ocr.py bgm.mjs bgm_join.py 素材与配乐
-  build.py make.sh fonts.py root.css cards.css editorial.css   生成 HyperFrames 工程
+  classify.py prep.sh asr.py cuts.py scripts/editing/render_talk.py tmap.py   素材判断、转录、粗剪
+  scripts/footage/mixkit.py scripts/footage/commons.py scripts/footage/commons_video.py scripts/footage/stitch_quads.py scripts/footage/face_crop.py scripts/footage/collage.py crop.cjs scripts/footage/news_ocr.py bgm.mjs bgm_join.py 素材与配乐
+  build.py make.sh scripts/editing/fonts.py root.css cards.css editorial.css   生成 HyperFrames 工程
   motifs.py chalk.py chalk.cjs vendor/rough.cjs.js            粉笔线描：文字卡小插画、细线人物（chalk.figure）、道具
-  stage.py icons.py lift.swift                               2.5D 舞台场景、结尾记忆卡（recap）、主体抠图（Vision 主体提取）
-  trim_suggest.py                                            列出可删的重复 / 口头禅 / 重说句子（只列不删）
-  art_assets.py                                              可选的概念插图：清单校验、批量生成、人工检查门、透明提取、拆层
+  stage.py icons.py scripts/native/lift.swift                               2.5D 舞台场景、结尾记忆卡（recap）、主体抠图（Vision 主体提取）
+  scripts/editing/trim_suggest.py                                            列出可删的重复 / 口头禅 / 重说句子（只列不删）
+  scripts/footage/art_assets.py                                              可选的概念插图：清单校验、批量生成、人工检查门、透明提取、拆层
   layout_audit.cjs                                           排版自审：遮挡、裁切、对齐、字号、孤字、安全区、层级、动画稳定性（--selftest 验证规则）
-  music_probe.py bgm_join.py bgm_mix.py                      选曲测量（手机频段、单声道兼容）、按结构换曲、整形 + 随人声让位 + 按手机外放定电平
-  sfx_pack.mjs mix_preview.py finish_audio.sh                柔和音效包、离线混音测量 + 试听包、成片响度与真峰值
-  safe_preview.py                                            把抖音 / 视频号的界面遮挡区画在截帧上，检查安全区
+  scripts/audio/music_probe.py bgm_join.py bgm_mix.py                      选曲测量（手机频段、单声道兼容）、按结构换曲、整形 + 随人声让位 + 按手机外放定电平
+  scripts/audio/sfx_pack.mjs mix_preview.py finish_audio.sh                柔和音效包、离线混音测量 + 试听包、成片响度与真峰值
+  scripts/review/safe_preview.py                                            把抖音 / 视频号的界面遮挡区画在截帧上，检查安全区
   pace.py snap.py deliver_check.sh                             检查与交付
-  face.swift ocr.swift ocrdump.swift seg.swift fit_clip.py     人脸、OCR、人像抠图、横屏适配
+  scripts/native/face.swift scripts/native/ocr.swift scripts/native/ocrdump.swift scripts/native/seg.swift scripts/footage/fit_clip.py     人脸、OCR、人像抠图、横屏适配
   benchmark/                重新实测对标视频的脚本
 templates/                  新工程的 spec 模板
 examples/                   组件、片尾场景和截图配置示例

@@ -127,6 +127,6 @@ class CreatorProjects(unittest.TestCase):
     def test_silent_master_skips_undefined_loudness_gain(self):
         data = {"input_i": "-inf", "input_tp": "-inf", "input_lra": "0",
                 "input_thresh": "-70", "target_offset": "inf"}
-        process = subprocess.run([sys.executable, "-I", SCRIPTS / "loudnorm_filter.py", "-14.5", "-1.5", "11"],
+        process = subprocess.run([sys.executable, "-I", SCRIPTS / "audio/loudnorm_filter.py", "-14.5", "-1.5", "11"],
                                  input=json.dumps(data), capture_output=True, text=True, check=True)
         self.assertEqual(process.stdout.strip(), "aresample=48000")

@@ -4,7 +4,7 @@
 
 ## 截帧自检（每次渲染前都过一遍）
 
-- [ ] 用 `safe_preview.py` 看过：App 的顶部栏、右侧按钮列、底部文案区和左右裁切都没有压住脸、字、头像（2026-11-06：标签被返回键压住、左下圆形头像贴边；v2.6 起图形层都在 x 150～930、y 300～1440）。
+- [ ] 用 `scripts/review/safe_preview.py` 看过：App 的顶部栏、右侧按钮列、底部文案区和左右裁切都没有压住脸、字、头像（2026-11-06：标签被返回键压住、左下圆形头像贴边；v2.6 起图形层都在 x 150～930、y 300～1440）。
 
 - [ ] FULL 卡片没有挡住嘴和下巴（卡片顶部 ≥ 约 940，推近时更低）。
 - [ ] 没有上下分屏；卡片底边不压字幕（各版式字幕位置见 `design-system.md`）。
@@ -22,18 +22,18 @@
 
 - **转录幻觉**：Whisper 偶尔在开头或长静音处重复同一句、漏掉一大段，甚至输出乱码。通读 `segs.tsv` 时看有没有连续重复和时间空洞；用 `asr.py` 把那一段按 5～10 秒小段重识别（可加 `initial_prompt` 写专名），把词级结果拼回 `src/asr.json`（原文件备份为 `asr_orig.json`），再重新生成 `segs.tsv`。
 - **句尾判断**：Whisper 的最后一个词时间不准，常常拖进结尾的静音里。`cuts.py` 以"最后一个词开始之后的第一段静音"为人声结束点，句尾停顿不压缩、留约 1 秒；不要用 `words[-1]["end"]` 加固定余量。
-- **人声轨和时间轴必须等长**：按浮点秒数裁段会多带帧，累积后字幕越来越早、片尾截字。`render_talk.py` 按整帧和对应样本数裁；`pace.py` 的 `ending` 行会核对，有 `!!` 就重跑 `prep.sh`。
+- **人声轨和时间轴必须等长**：按浮点秒数裁段会多带帧，累积后字幕越来越早、片尾截字。`scripts/editing/render_talk.py` 按整帧和对应样本数裁；`pace.py` 的 `ending` 行会核对，有 `!!` 就重跑 `prep.sh`。
 - **"拖长的字"多半是停顿**：Whisper 常把字后面的静音算进这个字（一个字标出 0.7～1.3 秒）。写 `DROPS` 前先看能量包络（10～20 ms 一格的 dB），中间低于 −40 dB 的是停顿，交给停顿规则；真正的口误要重识别那几秒确认。切点只在 ±0.1 秒内找最近的低谷，搜得太宽会切进下一个字。
 - **原片在 SD 卡上**：卡被拔出后路径失效；`prep.sh` 生成的 `src/main.mp4` 是全分辨率代理，后续都用它。
 
 ## 素材
 
 - **新闻高亮贴在窗口顶边**：截图在最后一个高亮下面只留 60 px，卡片没法把高亮滚到窗口 42% 处，只能贴顶。`crop.cjs` 现在默认在最后一个高亮下留 220 px（`padBottom` 可调）。
-- **截图定位会漂**：fullPage 截图会改变视口、页面重排。高亮位置用 Vision OCR 在截图 PNG 上定位（`news_ocr.py`）；不要用超高视口。
-- **懒加载留白**：`news_ocr.py` 会裁掉顶部空白带；正文中间的空白要换截取范围。
+- **截图定位会漂**：fullPage 截图会改变视口、页面重排。高亮位置用 Vision OCR 在截图 PNG 上定位（`scripts/footage/news_ocr.py`）；不要用超高视口。
+- **懒加载留白**：`scripts/footage/news_ocr.py` 会裁掉顶部空白带；正文中间的空白要换截取范围。
 - **锚点文字**：链接、加粗会把一句话拆成多个文本节点，`title` 和 `hl` 要选在同一个节点里的连续文字。手机版维基百科的折叠章节 `crop.cjs` 会自动展开。部分站点偶尔 `document.body` 为 null，重试即可；被"打开 App"折叠的正文截不到，换一篇。
-- **截图和下载走代理**：`crop.cjs` 读 `HTTPS_PROXY`；`commons.py`、`bgm.mjs` 带重试。
-- **Mixkit 授权**：只有 "Mixkit Stock Video Free License" 可商用；"Restricted License" 仅限个人使用，`mixkit.py` 自动跳过。免费片最大 720p，放进横向素材窗口；片子不够长时 build 会警告，用 `rate=0.9` 稍慢或换一段 `start`。
+- **截图和下载走代理**：`crop.cjs` 读 `HTTPS_PROXY`；`scripts/footage/commons.py`、`bgm.mjs` 带重试。
+- **Mixkit 授权**：只有 "Mixkit Stock Video Free License" 可商用；"Restricted License" 仅限个人使用，`scripts/footage/mixkit.py` 自动跳过。免费片最大 720p，放进横向素材窗口；片子不够长时 build 会警告，用 `rate=0.9` 稍慢或换一段 `start`。
 - **Commons**：只收 PD、CC0、CC BY、CC BY-SA，署名自动标在画面上；新闻图片只做评论性引用。
 - **字压人**：特写照片里人物会把字整个挡住，把人物缩小到 0.75～0.85 放在底部，字在头顶附近被挡三到五成最好看。
 - **人像分割**：麦克风防风套偶尔被抠穿，换一帧。
@@ -47,7 +47,7 @@
   - 每个 `<audio>` 都写 `data-duration`，否则延续到片尾变成叠音。
   - 对同一个全局元素多次 `fromTo` 时加 `immediateRender:false`，否则起始值会提前盖住之前的画面。
   - 不对 letterSpacing、width 这类排版属性做补间，用 transform。
-  - 中文字体必须有 `@font-face`（`fonts.py` 生成，只打包用到的字）。
+  - 中文字体必须有 `@font-face`（`scripts/editing/fonts.py` 生成，只打包用到的字）。
 - **渐变字发灰**：`background-clip:text` 的字会被父元素继承来的 `text-shadow` 盖住（阴影画在渐变上面），金字变成暗土色。渐变字一律 `text-shadow:none`，用 `filter: drop-shadow()`。
 - **SVG 笔刷落在基线上**：行内 `<svg>` 会按文字基线排，删除线变成下划线。笔刷 svg 必须 `display:block`，放在绝对定位、按字高居中的盒子里。
 - **描线画不完**：`pathLength="1"` 的线（下划线、圈、箭头、粉笔插画）不能再加 `vector-effect:non-scaling-stroke`，两者一起用，`stroke-dashoffset` 到 0 时线只画出一部分（2026-11-06 结论行的圈只剩右半边）。线宽直接按 viewBox 单位写。
@@ -70,8 +70,8 @@
 - **成片响度偏低**：低于 −16 LUFS 时不必重渲染，只调音频：`ffmpeg -i 成片_raw.mp4 -map 0 -c:v copy -af volume=<差值>dB -c:a aac -b:a 256k 成片.mp4`，再跑 `deliver_check.sh` 确认峰值 ≤ −1 dB。
 - 用户没登录曲库也没给曲子时，不配乐并在交付说明写明；不擅自用本地模型生成。
 - **全频响度骗人**（2026-11-06）：配乐按全频 LUFS 定在人声下 10 LU，再用 carve 压 160 Hz～2.5 kHz，手机上只剩人声下约 17 dB，音量一调小就没了。电平一律用 `bgm_mix.py` / `mix_preview.py` 在"单声道 + 手机频段"里量。
-- **单声道会吃掉宽立体声**：左右反相多的曲子（相关性中位数 < 0）在手机单喇叭上相加会发空、变小（实测一首损失 4 dB）。`music_probe.py` 的 `corr` 列先筛；`-ac 1` 降混和 L+R 相加不一样，量单声道用 `pan=mono|c0=0.5*c0+0.5*c1`。
-- **短音效不能用 EBU 瞬时响度对齐**：瞬时响度窗口 400 ms，0.26 秒的轻敲会被低估约 16 dB，对齐后反而比人声还响。`sfx_pack.mjs` 用"最响的 100 ms RMS"。
+- **单声道会吃掉宽立体声**：左右反相多的曲子（相关性中位数 < 0）在手机单喇叭上相加会发空、变小（实测一首损失 4 dB）。`scripts/audio/music_probe.py` 的 `corr` 列先筛；`-ac 1` 降混和 L+R 相加不一样，量单声道用 `pan=mono|c0=0.5*c0+0.5*c1`。
+- **短音效不能用 EBU 瞬时响度对齐**：瞬时响度窗口 400 ms，0.26 秒的轻敲会被低估约 16 dB，对齐后反而比人声还响。`scripts/audio/sfx_pack.mjs` 用"最响的 100 ms RMS"。
 - **渲染没有总线限幅**：标题卡的低频重音叠在一个字上，离线混音到了 0 dBFS。重音在音效包里降 4 dB，成片一律过 `finish_audio.sh`。
 - **最后一首曲子不要循环**：结尾的循环接缝最显眼。`bgm_join.py` 允许最后一段比窗口短 5 秒以内，用曲子自己的收尾；更短就换长一点的曲子或把换曲点往后挪。
 
@@ -123,22 +123,22 @@
 ## v2.10 素材与构图的坑（2026-11-08）
 
 - 舞台图层 id 不能叫 `w` 或 `dr`：它们是舞台自己的外层，动它们整个场景一起跑偏（build 现在直接报错）。
-- 英文高亮句换行时，下一行开头的空格让 OCR 接不上，只高亮第一行：`ocr.swift` 现在去掉空格，并要求接续行从行首开始。
-- `commons.py --pick` 必须带原检索词，否则按新词重搜，下错图、署名也错。
+- 英文高亮句换行时，下一行开头的空格让 OCR 接不上，只高亮第一行：`scripts/native/ocr.swift` 现在去掉空格，并要求接续行从行首开始。
+- `scripts/footage/commons.py --pick` 必须带原检索词，否则按新词重搜，下错图、署名也错。
 - 模型会把具体物件画成抽象光效或相近的别的东西：每张过一次眼，不合格的不用。
 - 全部用暗色物件 + 发光描边放在暗底上，看起来粗糙：比喻物件默认用象牙白粉笔手绘（`ivory_chalk`），只点一处金；照片级 `studio_3d` 只在内容需要实物质感时用。
 - 用 HSL 或色调把整片或人物染成品牌色，会抢视觉中心、人脸发绿：只有品牌标识本身带品牌色。
-- 付费生成失败时不要先打开文件再写：`open(path, "wb")` 会把上一张清空（`art_assets.py` 已改成先解码）。
+- 付费生成失败时不要先打开文件再写：`open(path, "wb")` 会把上一张清空（`scripts/footage/art_assets.py` 已改成先解码）。
 - 切掉重说时，切点附近的字可能被算作剪掉（字幕丢"放"）：改完通读字幕，用 `FIX` 补回。
-- 用了 `enter="sketch"`/`"build"` 却没跑 `sfx_pack.mjs`：没有 chalk.mp3，生成时会报 KeyError（v2.13 已改成没有就不配音）。新片先跑 sfx_pack。
+- 用了 `enter="sketch"`/`"build"` 却没跑 `scripts/audio/sfx_pack.mjs`：没有 chalk.mp3，生成时会报 KeyError（v2.13 已改成没有就不配音）。新片先跑 sfx_pack。
 - 大字按安全区全宽排会因为内容区左移 10 px 越过左边 2～4 px：钩子和问句的宽度减 64（v2.13 已改）。
 - 为了缩短本人离场时间补一处回全屏时，要同时把那段素材卡拆开或收短，否则素材会按原来角落版式的位置横在全屏的脸上（v2.13 生成器会报 `runs across the switch`）。
-- YouTube 下载返回 403（要 PO token）：不要轮换客户端去试，那是绕过防护；改用浏览器截帧（`stitch_quads.py`）或请用户录屏。yt-dlp 新版需要 Python 3.10+，本机只有 3.9。
-- 浏览器面板的截图最大 800×450，而且按截图时的缩放保存：截帧要用 scale 1；想要接近 1080p，就把视频放大两倍、分四块截，再用 `stitch_quads.py` 拼回 1600×900。
+- YouTube 下载返回 403（要 PO token）：不要轮换客户端去试，那是绕过防护；改用浏览器截帧（`scripts/footage/stitch_quads.py`）或请用户录屏。yt-dlp 新版需要 Python 3.10+，本机只有 3.9。
+- 浏览器面板的截图最大 800×450，而且按截图时的缩放保存：截帧要用 scale 1；想要接近 1080p，就把视频放大两倍、分四块截，再用 `scripts/footage/stitch_quads.py` 拼回 1600×900。
 - 节目截帧常带台标、节目字幕和贴片广告：裁掉字幕和广告，避免和我们的标签叠在一起；台标可以留作出处。
 - B 站和新浪从这台机器连不上（本机代理），节目图片改用 Google 图片和官方 YouTube 频道找。
 - MiniMax 返回 `token is unusable`：密钥失效，换 OpenAI 或请用户换新密钥；失败的不扣费，不要反复重试。
 - 引用卡不加 `src` 照片：引用卡会把照片转黑白，违反“真实照片不染色”。
-- 拼贴图直接放进 `media` 会被慢推裁掉两边的照片：`collage.py` 的画面四周要留约 10% 的边。
+- 拼贴图直接放进 `media` 会被慢推裁掉两边的照片：`scripts/footage/collage.py` 的画面四周要留约 10% 的边。
 - 相框照片别用 `width:fit-content` 配 `img width:auto`（会塌成一条竖线）：生成器按图片比例算好像素宽高。
 - 照片署名：`media_credit` 以前对每张都写"Wikimedia Commons"；现在只有 Commons 来源才写，节目截帧写节目和频道。

@@ -52,8 +52,8 @@ source "$SKILL/scripts/browser-paths.sh"
 
 # Compile the Swift helpers (Vision face tracking / OCR / person matte) once
 for t in face ocr ocrdump seg lift; do
-  if [[ ! -x "$CACHE/bin/$t" || "$SKILL/scripts/$t.swift" -nt "$CACHE/bin/$t" ]]; then
-    swiftc -O "$SKILL/scripts/$t.swift" -o "$CACHE/bin/$t" 2>/dev/null || echo "!! swiftc failed for $t" >&2
+  if [[ ! -x "$CACHE/bin/$t" || "$SKILL/scripts/native/$t.swift" -nt "$CACHE/bin/$t" ]]; then
+    swiftc -O "$SKILL/scripts/native/$t.swift" -o "$CACHE/bin/$t" 2>/dev/null || echo "!! swiftc failed for $t" >&2
   fi
 done
 export THAE_BIN="$CACHE/bin"

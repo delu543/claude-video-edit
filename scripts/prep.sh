@@ -37,7 +37,7 @@ audio_input() {
 if [[ ! -f src/main.mp4 ]]; then
   if (( ${#CLIPS} == 1 )); then
     audio_input "$CLIPS[1]"
-    G=$(python3 -I "$SKILL/scripts/fit_clip.py" "$CLIPS[1]" --single "${fit_args[@]}")
+    G=$(python3 -I "$SKILL/scripts/footage/fit_clip.py" "$CLIPS[1]" --single "${fit_args[@]}")
     ffmpeg -hide_banner -loglevel error -y -hwaccel videotoolbox -i "$CLIPS[1]" "${extra_audio[@]}" -filter_complex "$G" \
       -map "[v]" "${audio_map[@]}" -c:v h264_videotoolbox -b:v 14M -c:a aac -b:a 256k -movflags +faststart src/main.mp4
   else
@@ -47,7 +47,7 @@ if [[ ! -f src/main.mp4 ]]; then
       # portrait fills; landscape with a person is reframed to a true 9:16 crop that follows the face;
       # landscape scenery sits in a window over a near-black blurred version (fit_clip.py decides)
       audio_input "$c"
-      G=$(python3 -I "$SKILL/scripts/fit_clip.py" "$c" "${fit_args[@]}")
+      G=$(python3 -I "$SKILL/scripts/footage/fit_clip.py" "$c" "${fit_args[@]}")
       ffmpeg -hide_banner -loglevel error -y -i "$c" "${extra_audio[@]}" -filter_complex "$G" \
         -map "[v]" "${audio_map[@]}" -c:v h264_videotoolbox -b:v 14M -c:a aac -b:a 256k -ar 48000 -ac 2 "$o"
       echo "file '${o:t}'" >> src/clips/list.txt
@@ -73,11 +73,11 @@ ffmpeg -hide_banner -i src/audio48k.wav -af silencedetect=$SD -f null - 2>&1 | g
 python3 -I "$SKILL/scripts/cuts.py"
 
 echo "== cut talking head + voice chain"
-python3 -I "$SKILL/scripts/render_talk.py"
+python3 -I "$SKILL/scripts/editing/render_talk.py"
 AUDIO_FILTER="aresample=48000"
 if python3 -c "import json,sys;sys.exit(json.load(open('src/keeps.json'))['voice_end'] is None)"; then
   ffmpeg -hide_banner -i src/talk_raw.mov -af loudnorm=I=-15:TP=-1.5:LRA=9:print_format=json -f null - 2>&1 | sed -n '/{/,/}/p' > src/ln.json
-  AUDIO_FILTER=$(python3 -I "$SKILL/scripts/loudnorm_filter.py" -15 -1.5 9 < src/ln.json)
+  AUDIO_FILTER=$(python3 -I "$SKILL/scripts/audio/loudnorm_filter.py" -15 -1.5 9 < src/ln.json)
 fi
 [[ -d hf ]] || npx hyperframes init hf --example blank --resolution portrait --non-interactive --skip-transcribe --skip-skills --skill hyperframes >/dev/null
 mkdir -p hf/assets hf/compositions

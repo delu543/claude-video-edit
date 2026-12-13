@@ -81,7 +81,7 @@
 
 **素材来源分级**（见 `requirements.md` 第 4 节）：
 1. 原始证据：新闻原文截图、官方数据图、行情截图。
-2. 事件和人物的真实照片：优先用 Wikimedia Commons 上授权清楚的（用 `commons.py` 检索，许可证写进 credits）。新闻图片只做评论性引用，并标注来源。
+2. 事件和人物的真实照片：优先用 Wikimedia Commons 上授权清楚的（用 `scripts/footage/commons.py` 检索，许可证写进 credits）。新闻图片只做评论性引用，并标注来源。
 3. 氛围空镜：Pexels / Pixabay 这类可商用的免费素材，或 HeyGen 素材库（需要登录）。
 4. 自制图解：只用来解释关系和数字。
 

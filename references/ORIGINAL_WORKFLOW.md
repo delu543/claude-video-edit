@@ -12,7 +12,7 @@
 2. **头像里要有完整的头部和头发**。
 3. **本人每 8～15 秒回一次全屏**，每次 2～6 秒；离场最长 15 秒（图解搭建中 25 秒）。
 4. **讲解段每 0.7～2 秒有一次画面变化**；节奏曲线是开头快、中段稳、结尾再加速。
-5. **真实素材优先，而且要有动态视频**：每条片子的"定制"来自按内容找的真实视频（`mixkit.py`，只收可商用授权）、授权照片（`commons.py`）、权威原文截图 + 荧光笔高亮；自制图解只讲关系和数字，用到就要做到对标质量。不伪造证据，数字都查证。
+5. **真实素材优先，而且要有动态视频**：每条片子的"定制"来自按内容找的真实视频（`scripts/footage/mixkit.py`，只收可商用授权）、授权照片（`scripts/footage/commons.py`）、权威原文截图 + 荧光笔高亮；自制图解只讲关系和数字，用到就要做到对标质量。不伪造证据，数字都查证。
 6. **手法按内容挑，不固定**：同一手法不连用，强处理每片 1～2 次。
 7. **口播优先**：配乐是铺底，不是宣传片（说话时比人声低约 20 dB，软的铺底、没有鼓点和升华段，开头 / 中段 / 结尾轻微变化）；音效少而轻，没有转场气流声和重击（requirements 第 19 节）。
 8. **字幕干净**：白色单行、柔和阴影，忠于原话。
@@ -40,9 +40,9 @@
 | [qa-rubric.md](qa-rubric.md) | 必过项、100 分评分表、截帧清单、交付说明模板 | 渲染前、交付时 |
 | [pitfalls.md](pitfalls.md) | 截帧自检清单、已知坑 | 生成和截帧时 |
 | `scripts/stage.py` | v2.7 舞台场景：抠图、画框、气泡、圆环、细线粉笔人物与批注、景深与镜头 | 写 stage 卡时 |
-| `scripts/art_assets.py` | v2.9 可选的概念插图：清单校验、一次批量生成（有预算上限）、人工检查门、透明提取、拆层 | 第 6.5 步 |
+| `scripts/footage/art_assets.py` | v2.9 可选的概念插图：清单校验、一次批量生成（有预算上限）、人工检查门、透明提取、拆层 | 第 6.5 步 |
 | `scripts/layout_audit.cjs` | v2.8.1 排版自审：真实播放器里测量遮挡、对齐、字号、孤字、安全区、层级、动画中的重叠 | 渲染前（第 9 步） |
-| `scripts/trim_suggest.py` | 列出重复、口头禅、重说的句子供用户决定删不删（不改任何东西） | 第 2 步通读转录时 |
+| `scripts/editing/trim_suggest.py` | 列出重复、口头禅、重说的句子供用户决定删不删（不改任何东西） | 第 2 步通读转录时 |
 | [recipes/explainer.md](recipes/explainer.md) / [recipes/vlog.md](recipes/vlog.md) | 两种打法 | 第 0 步之后 |
 
 **分工**：
@@ -73,7 +73,7 @@
    置信度低于 0.6 时，把判断依据告诉用户，问一句再继续。用户明确说了类型的，以用户为准。两种打法的节奏、包装、字幕、声音都不一样，不要互相套用。
 
 1. **准备**（约 3 分钟）：`[RECIPE=vlog] [ASR_PROMPT="<专有名词>"] zsh $SKILL/scripts/prep.sh <原片 | 素材文件夹 | 多个文件> $P`
-   - 多段素材按文件名（拍摄时间）排序后合并；竖屏铺满；有人物的横屏按人脸裁成 9:16；没有人物的横屏放进中间窗口，四周近黑模糊底（`fit_clip.py`）。
+   - 多段素材按文件名（拍摄时间）排序后合并；竖屏铺满；有人物的横屏按人脸裁成 9:16；没有人物的横屏放进中间窗口，四周近黑模糊底（`scripts/footage/fit_clip.py`）。
    - 生成代理、48k 音频、词级转录、静音表、切点、响度处理后的 `hf/assets/talk.mp4`、人脸轨迹和 `src/segs.tsv`（原片时间 / 剪后时间 / 文本）。
    - 默认去停顿：0.4 秒以下的换气不剪，更长的按分句 / 整句留 0.26～0.42 秒；口误用 spec 的 `DROPS` 单独剪。
 
@@ -84,14 +84,14 @@
 4. **内容地图与结构**（[structure.md](structure.md)）：在 `$P/plan.md` 里每句一行，标出作用、画面状态、手法、素材；定下全片骨架、钩子开法，并回答 [toolkit.md](toolkit.md) 第 4 节的"开工选择清单"（钩子、标题卡、强调色、强处理放哪、头像位置、收尾方式、这条片子不用哪些组件）。
 
 5. **真实素材**（[materials.md](materials.md)）：
-   - 照片：`python3 -I $SKILL/scripts/commons.py "<英文关键词>" <名字>`，看预览后 `--pick k`。只收 PD / CC0 / CC BY / CC BY-SA。
-   - 新闻截图：写 `news_cfg.json`（参照 `examples/news_cfg_example.json`）→ `source $SKILL/scripts/env.sh; node $SKILL/scripts/crop.cjs news_cfg.json` → `"$FT_PY" -I $SKILL/scripts/news_ocr.py news_cfg.json`（去懒加载留白、OCR 定位高亮句）→ 拼接触表逐张看。
+   - 照片：`python3 -I $SKILL/scripts/footage/commons.py "<英文关键词>" <名字>`，看预览后 `--pick k`。只收 PD / CC0 / CC BY / CC BY-SA。
+   - 新闻截图：写 `news_cfg.json`（参照 `examples/news_cfg_example.json`）→ `source $SKILL/scripts/env.sh; node $SKILL/scripts/crop.cjs news_cfg.json` → `"$FT_PY" -I $SKILL/scripts/footage/news_ocr.py news_cfg.json`（去懒加载留白、OCR 定位高亮句）→ 拼接触表逐张看。
 
 6. **写 spec**：新建工程已有 `spec.py`。手动建工程时用 `templates/spec_template.py` 填入缺少的模板，保留已有剪辑方案，按 plan.md 和 [spec-format.md](spec-format.md) 写 `MODES`、`PUNCH`、`CHAPTERS`、`FIX`、`KEYWORDS`、`CARDS`、`STYLE`、`THEME`、`BGM`。所有时间用**原片秒数**。`spec_example.py` 只是一条片子的一种解法，不要照抄。
 
 6.5. **插图资产（可选，v2.9，规则见 [requirements.md](requirements.md) 第 17 节）**：spec 写完、生成之前。先判断这条片子有没有适合的内容，没有就跳过。
    - 从 spec 抽出需要说明的句子，写 `$P/art_list.json`（`examples/art_list_example.json`）：每个资产对应哪句话、说明什么、属于哪种语言（`style`）、用哪个模型（`provider`，主体用 openai）、要不要拆层、要不要合成真实图标（`from` + `marks`）。默认 8～15 张，仅 MiniMax 不超过 $0.15，用 OpenAI 不超过 $0.60。
-   - `python3 -I $SKILL/scripts/art_assets.py plan` 校验；`... gen` 一次批量生成。生成整个物体，不要求模型只画局部，拆层自己做。
+   - `python3 -I $SKILL/scripts/footage/art_assets.py plan` 校验；`... gen` 一次批量生成。生成整个物体，不要求模型只画局部，拆层自己做。
    - `"$FT_PY" -I ... sheet` 出检查图，每张人工看一次，结论写进 `art/review.json`；只对明确错误（假字、符号、签名、错物体、语义不对）`gen --only` 重生成，不为风格微差反复烧 API。
    - `"$FT_PY" -I ... cut` 透明提取和拆层，看 `art/_cut_review.jpg`，每项写 `"名字:cut": "ok"`，`cut --approve` 后才能进片子。线稿 / 粉笔用 `luma`；炭笔或实心、深色主体用 `lift`（Vision 抠主体），局部丢失就换方法。
    - 用 stage 的 `art=` 图层放进卡片（spec-format.md）。之后照常走节奏、生成、layout audit、安全区检查。
@@ -102,12 +102,12 @@
 
 9. **排版自审**（v2.8.1，必过）：`npx hyperframes preview --background` 后在 `$P` 里跑 `node $SKILL/scripts/layout_audit.cjs`（source env.sh 之后）：全片每 0.2 秒、每张卡入场 / 退出 / 舞台动作时段每 0.05 秒，测量文字遮挡与裁切、列表对齐、字号与孤字、安全区、层级、动画中的重叠和跳动。严重项（`!!`）清零才往下走，一般项（`..`）逐条复核并在 plan.md 写下判断，设计性重叠由组件语义识别、只计数。同一问题的连续采样合并成一个事件（首次时间、持续、涉及元素）；报告附三个数（首次严重事件 / 确认修复 / 未解决，见 `audit_ledger.json`）。改了样式或 spec 就重跑；改了审计规则先跑 `--selftest --at <秒>`，植入的问题必须全部被抓到。
 
-10. **截帧自检**（含平台安全区：`"$FT_PY" -I $SKILL/scripts/safe_preview.py <截帧…> --out 安全区.jpg`，把 App 的遮挡区画在截帧上）：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](qa-rubric.md) 第 C 节和 [pitfalls.md](pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
+10. **截帧自检**（含平台安全区：`"$FT_PY" -I $SKILL/scripts/review/safe_preview.py <截帧…> --out 安全区.jpg`，把 App 的遮挡区画在截帧上）：`source $SKILL/scripts/env.sh` 后在 `$P` 里跑 `python3 -I $SKILL/scripts/snap.py cards` 和 `snap.py transitions`。打开每一张接触表，按 [qa-rubric.md](qa-rubric.md) 第 C 节和 [pitfalls.md](pitfalls.md) 检查；有问题就改 spec 或样式，重新 `make.sh` 再截。
 
 11. **配乐**（[audio.md](audio.md) 第 3 节）：
     - `source $SKILL/scripts/env.sh` 后 `npx hyperframes auth status`。未登录时，后台运行 `npx hyperframes auth login --device`，在内置浏览器打开 `https://app.heygen.com/oauth/device`，把命令打印的设备码告诉用户，由用户自己登录并批准；命令退出后再 `auth status` 确认。
-    - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选；按 [audio.md](audio.md) 的"选曲方法"下载几首，`music_probe.py` 量手机频段、单声道兼容性、起伏后再选；`bgm_join.py` 按段落拼（在标题卡 `cut`、在故事开头 `dip`），`bgm_mix.py` 整形、随人声让位、按手机外放定电平，写出 `hf/assets/bgm/bed.m4a`。
-    - `node $SKILL/scripts/sfx_pack.mjs`：把音效换成柔和的一套（只进项目，不进仓库）。
+    - 在 `$P` 里 `node $SKILL/scripts/bgm.mjs "<英文情绪词>"` 列出曲库候选；按 [audio.md](audio.md) 的"选曲方法"下载几首，`scripts/audio/music_probe.py` 量手机频段、单声道兼容性、起伏后再选；`bgm_join.py` 按段落拼（在标题卡 `cut`、在故事开头 `dip`），`bgm_mix.py` 整形、随人声让位、按手机外放定电平，写出 `hf/assets/bgm/bed.m4a`。
+    - `node $SKILL/scripts/audio/sfx_pack.mjs`：把音效换成柔和的一套（只进项目，不进仓库）。
     - 重新 `make.sh` 后跑 `"$FT_PY" -I $SKILL/scripts/mix_preview.py`：量配乐/人声差、单声道兼容性、音效电平，并生成 `audition/` 试听包。**渲染前把试听包发给用户**，请他用自己的手机外放听（数字不能代替耳朵）。
     - 用户不要配乐就照做，并在交付里写明。不擅自用本地模型生成配乐。
 

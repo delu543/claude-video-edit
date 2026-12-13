@@ -6,8 +6,8 @@
 
 | 级别 | 是什么 | 用在 | 来源 | 工具 |
 | --- | --- | --- | --- | --- |
-| 1 原始证据 | 新闻原文截图、官方公告、财报、行情截图、官方数据图 | 立可信度、给数字出处 | 权威媒体与官方网站 | `crop.cjs` + `news_ocr.py` |
-| 2 真实照片 | 人物、现场、建筑、产品的照片 | 交代人和事、情绪段 | Wikimedia Commons（授权清楚的）；新闻图片只做评论性引用并标来源 | `commons.py` |
+| 1 原始证据 | 新闻原文截图、官方公告、财报、行情截图、官方数据图 | 立可信度、给数字出处 | 权威媒体与官方网站 | `crop.cjs` + `scripts/footage/news_ocr.py` |
+| 2 真实照片 | 人物、现场、建筑、产品的照片 | 交代人和事、情绪段 | Wikimedia Commons（授权清楚的）；新闻图片只做评论性引用并标来源 | `scripts/footage/commons.py` |
 | 3 氛围空镜 | 城市、片场、办公室、人群等泛化画面 | 过渡、喘气、情绪 | Pexels / Pixabay 可商用素材；HeyGen 素材库（需用户登录）；用户自己拍的 | 手动下载到 `hf/assets/media/` |
 | 4 自制图解 | 关系图、流程、对比、数字 | 讲机制、讲数字 | build.py 的卡片组件 | spec 的 `CARDS` |
 
@@ -32,7 +32,7 @@
 - 只截**标题 + 来源 + 日期 + 关键段落**；不截整页。
 - 去掉广告、弹窗、App 横幅、评论区、推荐阅读。排版杂乱、被遮挡、正文被"打开 App"折叠的页面换一篇。
 - 高亮句必须和口播说的事一致，一张卡 1～3 句，每句 ≤ 2 行。
-- `news_ocr.py` 用 OCR 在 PNG 上重新定位高亮句，并裁掉顶部的懒加载空白；不要用 DOM 量出来的位置（会漂 55 px 左右）。
+- `scripts/footage/news_ocr.py` 用 OCR 在 PNG 上重新定位高亮句，并裁掉顶部的懒加载空白；不要用 DOM 量出来的位置（会漂 55 px 左右）。
 - 截完拼一张接触表逐张看：字清楚、没有空白块、高亮落在目标句上。
 
 ### 画面上
@@ -46,7 +46,7 @@
 
 ### 检索
 
-- `python3 -I $SKILL/scripts/commons.py "<英文关键词>" <名字>`：列出候选（只收 PD / CC0 / CC BY / CC BY-SA，宽 ≥ 1000 px），预览图存在 `hf/assets/media/_cand/`。
+- `python3 -I $SKILL/scripts/footage/commons.py "<英文关键词>" <名字>`：列出候选（只收 PD / CC0 / CC BY / CC BY-SA，宽 ≥ 1000 px），预览图存在 `hf/assets/media/_cand/`。
 - 先看预览，再 `--pick k` 下载 2000 px 宽的原图；署名自动写进 `CREDITS.json`，画面右下自动标注。
 - 关键词用英文、具体：`"Hengdian World Studios"` 比 `"film studio"` 好；人物用全名。
 
@@ -89,20 +89,20 @@
 
 每条片子的"定制"来自按内容找的真实素材；讲解段优先用动态视频，不只用照片推镜。
 
-- 来源：Mixkit（`scripts/mixkit.py`）。只用 **Mixkit Stock Video Free License**（商用、个人都可以，不需署名）；**Restricted License 只能个人使用**，脚本自动跳过。Pexels、Pixabay 在本机网络下 403，暂不可用。
-- 流程（在 `$P` 里）：`python3 -I $SKILL/scripts/mixkit.py search "pottery" "basketball" --n 12` → 打开 `src/mixkit/<词>.jpg` 接触表挑片 → `python3 -I $SKILL/scripts/mixkit.py get <id> <名字> [--from 秒] [--dur 秒]`。文件进 `hf/assets/clips/`，授权写进同目录 `CREDITS.json`。
+- 来源：Mixkit（`scripts/footage/mixkit.py`）。只用 **Mixkit Stock Video Free License**（商用、个人都可以，不需署名）；**Restricted License 只能个人使用**，脚本自动跳过。Pexels、Pixabay 在本机网络下 403，暂不可用。
+- 流程（在 `$P` 里）：`python3 -I $SKILL/scripts/footage/mixkit.py search "pottery" "basketball" --n 12` → 打开 `src/mixkit/<词>.jpg` 接触表挑片 → `python3 -I $SKILL/scripts/footage/mixkit.py get <id> <名字> [--from 秒] [--dur 秒]`。文件进 `hf/assets/clips/`，授权写进同目录 `CREDITS.json`。
 - 搜索用英文、具体的动作词（"pottery wheel" 比 "art" 好）；一个镜头只配一句话，1.5～4 秒；同一条片子里同一段素材不要重复超过两次（可以用不同的 `start` 取不同段落）。
 - 免费片最大 720p：放在横向素材窗口里（PIP_TR 的 620～1300），不要裁成竖屏全屏。
 - **同一段素材在一条片子里只用一次**（`pace.py` 的 `material` 行会列出重复）。同一主题要多个镜头时，多搜几个不同的词、找不同来源和景别；片子比需要的短时，接一段**不同的**相近镜头，不要重复同一段，也不要靠大幅放慢凑时长（`rate` 不低于 0.85）。
-- 人物照片和事件照片仍然用 `commons.py`；原文截图用 `crop.cjs`（手机版维基百科的折叠章节已自动展开）。
+- 人物照片和事件照片仍然用 `scripts/footage/commons.py`；原文截图用 `crop.cjs`（手机版维基百科的折叠章节已自动展开）。
 
 ## 7. 节目原片、截帧与现成截图（v2.14）
 
 讲到具体节目或事件时，素材按这个顺序找：
 
 1. **官方原片片段（带原声）**：优先节目官方频道（YouTube、TikTok），不用 B 站（用户要求）。用户声明有授权时才用。平台拒绝自动下载（YouTube 403）时不绕过；请用户录屏发来，或退到第 2 步。
-2. **官方画面截帧**：在内置浏览器里打开官方视频，先用分镜缩略图（`ytInitialPlayerResponse.storyboards`，每 10 秒一格）定位时刻；再把画质设为 1080p、暂停，把视频放大两倍分四块截图（每块 800×450，scale 1），用 `python3 -I scripts/stitch_quads.py out.jpg q00 q10 q01 q11` 拼成 1600×900。裁掉节目字幕和贴片广告，台标可以留。
+2. **官方画面截帧**：在内置浏览器里打开官方视频，先用分镜缩略图（`ytInitialPlayerResponse.storyboards`，每 10 秒一格）定位时刻；再把画质设为 1080p、暂停，把视频放大两倍分四块截图（每块 800×450，scale 1），用 `python3 -I scripts/footage/stitch_quads.py out.jpg q00 q10 q01 q11` 拼成 1600×900。裁掉节目字幕和贴片广告，台标可以留。
 3. **网上已有的关键时刻截图**：Google 图片里新闻和官方片段的截图，常只有 500～600 像素宽，只放小画面或用作漫画的参考。
-4. **无声生活实拍**：Mixkit（`mixkit.py`）；需要带声音或特定真实场景时用 Wikimedia Commons 视频（`commons_video.py search / get`，只收 PD / CC0 / CC BY / CC BY-SA）。
+4. **无声生活实拍**：Mixkit（`scripts/footage/mixkit.py`）；需要带声音或特定真实场景时用 Wikimedia Commons 视频（`scripts/footage/commons_video.py search / get`，只收 PD / CC0 / CC BY / CC BY-SA）。
 
 每张截帧、每段原片都写进 `hf/assets/media/CREDITS.json` / `hf/assets/clips/CREDITS.json`（节目、期数、时间点、频道、"用户声明已获授权"），交付说明照抄。

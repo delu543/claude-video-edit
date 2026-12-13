@@ -123,14 +123,14 @@ dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<m
      layers=[dict(id=..., <one of> cut= | photo= | bubble= | coin= | flag= | icon= | ring= | text= | num= | chalk=[ops], x=, y=, z=, w=, t=, ...)],
      cam=[(t, "<layer id>" | dict(x=, y=, z=, zoom=), zoom)], moves=[(t, "<id>", dict(x=, y=, s=, rot=, o=, scaleY=, transformOrigin="'50% 100%'", dur=, ease=))], out=[(t, "<id>")])
 ```
-- `cut="<media>"`: Vision subject lift (lift.swift) of hf/assets/media/<media>.jpg, cached in hf/assets/cutouts; `sticker=True` adds a die-cut edge, `mono=True` for archive.
+- `cut="<media>"`: Vision subject lift (scripts/native/lift.swift) of hf/assets/media/<media>.jpg, cached in hf/assets/cutouts; `sticker=True` adds a die-cut edge, `mono=True` for archive.
 - `photo=` frames: `print`, `gilt` (artwork: carved frame, picture light, `plaque=(cn, en)`), `polaroid` (`caption=`), `card3d` (turns slowly), `torn`, `plain`; `detail=[(t, x%, y%, zoom)]` pushes into the picture; `shine=t` sweeps light once.
 - `icon="game-icons:<name>" | "material-symbols:<name>"` (icons.py fetches the sets once; credits go to hf/assets/icons/CREDITS.json), `tone="light"|"gold"|"dim"`, `flip=True`.
 - `ring=<radius>`: a clean circle drawn on; `stall=0.5, start=180` draws only the upper half and fades (something that does not reach); `grow=t` spreads it out from its centre.
 - `chalk=[ops]`: hand-drawn notes over the scene (ring, circle, arrow, dbl, line, under, cross, path, text, person, gun, warrior); each op may end with `{"t": …, "col": …, "stall": …}`.
 - Text layers stay in screen space (the camera never scales them), never blur with depth of field, are kept 100 px above the caption, and must not overlap other layers (the build reports `overlaps`).
 
-**Trimming an improvised talk**: `python3 -I scripts/trim_suggest.py` lists repeated, filler-only and restarted sentences (source seconds). It changes nothing; cuts the user approves go into `DROPS`.
+**Trimming an improvised talk**: `python3 -I scripts/editing/trim_suggest.py` lists repeated, filler-only and restarted sentences (source seconds). It changes nothing; cuts the user approves go into `DROPS`.
 
 **Chalk figures in a stage**: `("figure", x, y, s, {"t":…, "kind": "adult"|"child"|"strong", "dir": 1|-1, "col": …, "fill": bool, "gun_t": t, "gun_s": k, "drop": True, "fall": px})` -- feet at (x, y); `gun_t` raises the front arm and draws a pistol in the hand; `drop` makes it fall in and land (use for "few → many" waves). Moves can target a part: `"kid:0-gun"`.
 
@@ -153,7 +153,7 @@ dict(ch="c1", kind="stage", t0=..., t1=..., why=(...), ground="glow" | "photo:<m
 
 ## v2.9: generated art in a stage
 
-Assets come from `art_assets.py` (`hf/assets/art/<name>.png`, parts `<name>__<part>.png`) and must have passed `cut --approve`.
+Assets come from `scripts/footage/art_assets.py` (`hf/assets/art/<name>.png`, parts `<name>__<part>.png`) and must have passed `cut --approve`.
 
 `dict(id="beam", art="scale__beam", x=541, y=942, w=409, z=0, t=130.1, enter="fade")`: `x, y` are the centre in frame px; give `w` or `h` (both = drawn at that size, e.g. a coin lying flat); `o=.5` dims it; `enter` also takes `settle` (a short landing that does not reach the words above).
 
@@ -176,9 +176,9 @@ Stage `art` layers enter with `enter="sketch"` (a soft reveal sweeping across, t
 
 ## v2.14 additions
 
-- `INSERTS = [dict(at=src_s, dur=s, src="clip", start=0, vol=0.9, sound=True, fit="cover"|"window", pos="50% 50%", label="…", credit="…", bed=-10, why=(必要, 优质, 匹配))]` -- a real clip (the show itself, with its own sound) plays in a pause after the keep that ends nearest to `at`. `cuts.py` writes the gap into `src/keeps.json` (`inserts`), `render_talk.py` holds the voice track silent for `dur`, `tmap.m()` moves everything after it later, the bed steps back by `bed` dB under it. **After editing INSERTS, re-run `prep.sh`** (it reuses the transcript; only cuts, voice and face tracking are redone). The clip lives in `hf/assets/clips/<src>.mp4` (with audio: `commons_video.py get`, or a file the user supplied).
+- `INSERTS = [dict(at=src_s, dur=s, src="clip", start=0, vol=0.9, sound=True, fit="cover"|"window", pos="50% 50%", label="…", credit="…", bed=-10, why=(必要, 优质, 匹配))]` -- a real clip (the show itself, with its own sound) plays in a pause after the keep that ends nearest to `at`. `cuts.py` writes the gap into `src/keeps.json` (`inserts`), `scripts/editing/render_talk.py` holds the voice track silent for `dur`, `tmap.m()` moves everything after it later, the bed steps back by `bed` dB under it. **After editing INSERTS, re-run `prep.sh`** (it reuses the transcript; only cuts, voice and face tracking are redone). The clip lives in `hf/assets/clips/<src>.mp4` (with audio: `scripts/footage/commons_video.py get`, or a file the user supplied).
 - `art_list.json` assets may set `"ref": "hf/assets/media/x.jpg"` (or a list): OpenAI draws from that photo (images/edits) -- a comic likeness of a real person drawn from a real still the film already uses (`"style": "comic"`, `"person": "…"`). Per-asset `"style"` mixes languages in one film; the list-level `"palette"` ties them together.
 - Back-to-back `media` / `clip` cards (next one starts within 0.2 s) dissolve into each other over 0.45 s automatically; nothing to set.
 - `quote` breaks its `text` at its own punctuation into whole lines sized to fit; keep each clause short. Do not give a quote `src` (it turns the photo black and white).
 - `media` with `items` may set `frame="print"`: each photo becomes a framed print (off-white border, long shadow) sized above the label, dropping in tilted and settling; later items land on top of earlier ones, which dim and step aside.
-- Helpers for stills: `face_crop.py in out [--zoom 0.8] [--eye 0.42]` (frame a person, full resolution), `collage.py out a b [c] [--tilt 3]` (2-3 prints as one 1600x900 frame), `stitch_quads.py` (four browser captures -> one still). Record each in `hf/assets/media/CREDITS.json`; set `"source"` when it is not Commons (the credit line names it).
+- Helpers for stills: `scripts/footage/face_crop.py in out [--zoom 0.8] [--eye 0.42]` (frame a person, full resolution), `scripts/footage/collage.py out a b [c] [--tilt 3]` (2-3 prints as one 1600x900 frame), `scripts/footage/stitch_quads.py` (four browser captures -> one still). Record each in `hf/assets/media/CREDITS.json`; set `"source"` when it is not Commons (the credit line names it).
