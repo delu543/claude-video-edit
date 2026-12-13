@@ -1,6 +1,6 @@
 # spec.py 写法
 
-`$P/spec.py` 是一个纯 Python 模块。所有时间都填**原片秒数**（看 `src/segs.tsv` 第 2 列），`build.py` 会用 `tmap.m()` 自动换算成剪后时间。新片从 `templates/spec_template.py` 开始写；完整示例见 `templates/spec_example.py`（虚构内容，演示每种组件的写法）。
+`$P/spec.py` 是一个纯 Python 模块。所有时间都填**原片秒数**（看 `src/segs.tsv` 第 2 列），`build.py` 会用 `tmap.m()` 自动换算成剪后时间。新片从 `templates/spec_template.py` 开始写；完整示例见 `examples/spec_example.py`（虚构内容，演示每种组件的写法）。
 
 富文本标记：`[绿色强调]`、`{红色强调}`。
 
@@ -59,7 +59,7 @@
 | `quote` | 原话引用卡 | `text`, `who`；可选 `src`（人物照片，自动转黑白并压暗） |
 | `clip` | 真实动态视频放进素材窗口（v2.0） | `src` + `start`，或 `items=[(t, 名字, 起始秒[, 取景])]` 按话切换；可选 `label`（窗口下部的字，可用 [强调]）、`label_t`（标签出现的时间）、`rate`（0.9 稍慢）、`band=(top,h)`、`credit=False` |
 | `scene` | 项目自己写的专业图解（极少用） | `fn`（`$P/scenes.py` 里的函数名，签名 `fn(c, cd, api)`），其余字段自定；写 `beats=[(t, "说明"), ...]` 让 pace.py 数到场景里的动作。`api` 提供 `wrap_card`、`rich_kw`、`m`、`sfx` 等 |
-| `finale` | 结尾逐句大字 + 结尾卡（v2.4：结尾卡只适合没有插画语言的片子；用了插画的片子结尾用 `scene` 做记忆锚点，见 `templates/scene_ending_callback.py`） （`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
+| `finale` | 结尾逐句大字 + 结尾卡（v2.4：结尾卡只适合没有插画语言的片子；用了插画的片子结尾用 `scene` 做记忆锚点，见 `examples/scene_ending_callback.py`） （`t1` 写 9999 表示到片尾，build 会截到片长） | `rows=[(t,s)], t_end`；可选 `peak_t`（riser 推到的那一句，默认第 2 句）, `end_lines`, `end_q` |
 
 可选字段不写时会用旧版默认文案，只是为了让旧 spec 还能原样生成。**新片必须按自己的内容填写**。`dumbbell` 也可以传 `label`、`ok_text`。
 

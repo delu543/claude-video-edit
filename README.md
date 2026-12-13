@@ -17,7 +17,7 @@
 
 | 想做什么 | 从哪里开始 |
 | --- | --- |
-| 复现作者原版 | [完整工作流](ORIGINAL_WORKFLOW.md) · [原版剪辑要求](references/requirements.md) · [原版评分表](references/qa-rubric.md) |
+| 复现作者原版 | [完整工作流](references/ORIGINAL_WORKFLOW.md) · [原版剪辑要求](references/requirements.md) · [原版评分表](references/qa-rubric.md) |
 | 用自己的镜头节奏、字幕和声音开片 | [创作者风格指南](references/creator-profiles.md) · [可运行的「田野笔记」风格包](profiles/field-notes/) |
 | 接入其他 AI 或继续开发工具 | [AI 入口](SKILL.md) · [维护说明](AGENTS.md) · [MIT 许可证](LICENSE) |
 
@@ -148,7 +148,7 @@ zsh "$SKILL/scripts/setup.sh" --check
 
 ### 完整流程
 
-作者方案的详细步骤见[完整工作流](ORIGINAL_WORKFLOW.md)。自定义工程从 [SKILL.md](SKILL.md) 进入自己的方案。
+作者方案的详细步骤见[完整工作流](references/ORIGINAL_WORKFLOW.md)。自定义工程从 [SKILL.md](SKILL.md) 进入自己的方案。
 
 **准备与查证**
 
@@ -166,7 +166,7 @@ zsh "$SKILL/scripts/setup.sh" --check
 | 4 | 内容地图与结构 | [`references/structure.md`](references/structure.md) |
 | 5 | 真实素材：视频、照片、原文截图 | `mixkit.py`、`commons.py`、`crop.cjs` + `news_ocr.py` |
 | 6 | 写剪辑方案 | `spec.py`（见下文） |
-| 6.5 | 概念插图（可选）：清单 → 一次批量生成 → 人工检查 → 透明提取 → 拆层 | `scripts/art_assets.py plan / gen / sheet / cut`，清单见 `templates/art_list_example.json` |
+| 6.5 | 概念插图（可选）：清单 → 一次批量生成 → 人工检查 → 透明提取 → 拆层 | `scripts/art_assets.py plan / gen / sheet / cut`，清单见 `examples/art_list_example.json` |
 
 **生成与自检**
 
@@ -185,7 +185,7 @@ zsh "$SKILL/scripts/setup.sh" --check
 | 12 | 渲染前评分 | [`references/qa-rubric.md`](references/qa-rubric.md) |
 | 13 | 渲染 + 测量 | `npx hyperframes render -q delivery`，`scripts/deliver_check.sh` |
 | 14 | 交付说明 | `交付说明.md` |
-| 15 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `ORIGINAL_WORKFLOW.md` 第 15 步 |
+| 15 | 清理：每个版本完成后清中间文件；下载、验收、可归档都确认后才深度归档（列清单、隔离、两次确认） | 见 `references/ORIGINAL_WORKFLOW.md` 第 15 步 |
 
 ---
 
@@ -280,7 +280,7 @@ CARDS = [
 
 </details>
 
-`[金色强调]`、`{红色强调}` 是富文本标记。每种组件的完整写法见 [`templates/spec_example.py`](templates/spec_example.py)（虚构示例）；结尾记忆锚点场景见 [`templates/scene_ending_callback.py`](templates/scene_ending_callback.py)；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
+`[金色强调]`、`{红色强调}` 是富文本标记。每种组件的完整写法见 [`examples/spec_example.py`](examples/spec_example.py)（虚构示例）；结尾记忆锚点场景见 [`examples/scene_ending_callback.py`](examples/scene_ending_callback.py)；新片从 [`templates/spec_template.py`](templates/spec_template.py) 开始。
 
 ---
 
@@ -339,7 +339,7 @@ CARDS = [
 
 ```
 SKILL.md                    Codex、Claude Code 和其他 AI 的任务入口
-ORIGINAL_WORKFLOW.md        原版总纲、文档地图、步骤和默认值
+references/ORIGINAL_WORKFLOW.md        原版总纲、文档地图、步骤和默认值
 profiles/field-notes/       创作者风格示例，含工程模板与独立样式
 README.md                   本文件
 references/
@@ -367,7 +367,8 @@ scripts/
   pace.py snap.py deliver_check.sh                             检查与交付
   face.swift ocr.swift ocrdump.swift seg.swift fit_clip.py     人脸、OCR、人像抠图、横屏适配
   benchmark/                重新实测对标视频的脚本
-templates/                  spec 模板、组件写法示例、截图配置示例
+templates/                  新工程的 spec 模板
+examples/                   组件、片尾场景和截图配置示例
 assets/sfx/                 两条 CC0 音效
 local/                      （不进仓库）本机的原话记录、真实片子示例、截图
 ```
@@ -404,7 +405,7 @@ local/                      （不进仓库）本机的原话记录、真实片�
 - **点名的事物配本尊**：说到哪所学校、哪家公司、哪个城市，就找那个具体事物的授权画面，不用泛泛的同类镜头。
 - **非画不可的专业图解**：工程里写 `scenes.py`，spec 用 `kind="scene", fn="函数名"`；每片最多一两个，用同一套颜色字体。
 - **换对标对象**：用 `scripts/benchmark/` 重新实测，更新 `benchmark-xiaolin.md`。
-- **记下新要求**：频道偏好写入自己的 `PROFILE.md`，试剪满意后带入下一条。原版维护者按 [ORIGINAL_WORKFLOW.md](ORIGINAL_WORKFLOW.md) 更新原版规则。
+- **记下新要求**：频道偏好写入自己的 `PROFILE.md`，试剪满意后带入下一条。原版维护者按 [references/ORIGINAL_WORKFLOW.md](references/ORIGINAL_WORKFLOW.md) 更新原版规则。
 
 </details>
 

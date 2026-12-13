@@ -28,7 +28,7 @@
 
 ### 截取
 
-- 写 `news_cfg.json`（格式见 `templates/news_cfg_example.json`）：`url / source / date / title / hl（要高亮的原句）/ padTop / minH`。
+- 写 `news_cfg.json`（格式见 `examples/news_cfg_example.json`）：`url / source / date / title / hl（要高亮的原句）/ padTop / minH`。
 - 只截**标题 + 来源 + 日期 + 关键段落**；不截整页。
 - 去掉广告、弹窗、App 横幅、评论区、推荐阅读。排版杂乱、被遮挡、正文被"打开 App"折叠的页面换一篇。
 - 高亮句必须和口播说的事一致，一张卡 1～3 句，每句 ≤ 2 行。

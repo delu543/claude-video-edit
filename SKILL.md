@@ -9,7 +9,7 @@ description: 把创作者自己的口播或多段 Vlog 剪成竖屏 MP4。适用
 
 ## 选择方案
 
-- **按原版剪，或新片未指定风格**。按[作者原版完整流程](ORIGINAL_WORKFLOW.md)执行。先读[当前剪辑要求](references/requirements.md)，按素材选口播或 Vlog 打法。原版的结构、镜头、声音和验收条件都在这两份文档里。
+- **按原版剪，或新片未指定风格**。按[作者原版完整流程](references/ORIGINAL_WORKFLOW.md)执行。先读[当前剪辑要求](references/requirements.md)，按素材选口播或 Vlog 打法。原版的结构、镜头、声音和验收条件都在这两份文档里。
 - **继续已有工程**。先读工程里的 `PROFILE.md`（如有）、`spec.py`、`styles/` 和 `scenes.py`。沿用已有选择。要比较另一种方案，给它新建一个工程。
 - **按其他创作者的风格剪**。读[创作者风格指南](references/creator-profiles.md)和所选方案的 `PROFILE.md`。根据素材或创作者提供的参考片确定节奏、字幕、用色、素材和声音。现成的[田野笔记](profiles/field-notes/PROFILE.md)可用于跟拍手艺和日常观察。个人偏好存入该创作者的方案。
 

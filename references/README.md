@@ -1,6 +1,6 @@
 # 剪辑制作手册
 
-[返回剪辑工具](../README.md) · [完整工作流](../ORIGINAL_WORKFLOW.md)
+[返回剪辑工具](../README.md) · [完整工作流](ORIGINAL_WORKFLOW.md)
 
 ## 开始一条新片
 
