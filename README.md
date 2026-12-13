@@ -1,14 +1,11 @@
-<div align="center">
-
 # Claude Video 剪辑
 
 **用 Codex、Claude Code 或其他本地 AI，把口播和 Vlog 剪成竖屏短片。**
 
 [![Codex Skill](https://img.shields.io/badge/Codex-Skill-285449)](https://developers.openai.com/codex/skills/) [![Claude Code Skill](https://img.shields.io/badge/Claude_Code-Skill-F0B44C)](https://claude.com/claude-code) [![HyperFrames](https://img.shields.io/badge/render-HyperFrames-555)](https://hyperframes.heygen.com) ![1080×1920](https://img.shields.io/badge/video-1080×1920-555) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-555)
 
-[安装](#安装) · [开始剪第一条](#开始剪第一条) · [完整流程](#完整流程) · [组件一览](#组件一览) · [质量门槛](#质量门槛) · [常见问题](#常见问题)
+[安装](#安装)　·　[剪第一条视频](#开始剪第一条)　·　[制作手册](references/README.md)　·　[常见问题](#常见问题)
 
-</div>
 
 ---
 
@@ -20,6 +17,9 @@
 | 用自己的镜头节奏、字幕和声音开片 | [创作者风格指南](references/creator-profiles.md) · [可运行的「田野笔记」风格包](profiles/field-notes/) |
 | 接入其他 AI 或继续开发工具 | [AI 入口](SKILL.md) · [维护说明](AGENTS.md) · [MIT 许可证](LICENSE) |
 
+<details>
+<summary><strong>展开完整目录</strong></summary>
+
 ## 目录
 
 - **概览**：[它会做什么](#它会做什么) · [适用范围](#适用范围)
@@ -28,6 +28,8 @@
 - **素材与质量**：[素材与授权](#素材与授权) · [质量门槛](#质量门槛)
 - **参考**：[常见问题](#常见问题) · [目录结构](#目录结构)
 - **维护**：[换一台 Mac 复现](#换一台-mac-复现) · [按自己的频道调整](#按自己的频道调整) · [版本与致谢](#版本与致谢)
+
+</details>
 
 ---
 
@@ -372,6 +374,9 @@ local/                      （不进仓库）本机的原话记录、真实片�
 
 ## 维护
 
+<details>
+<summary><strong>换机复现与频道定制</strong></summary>
+
 ### 换一台 Mac 复现
 
 按[安装](#安装)选择客户端，将 `SKILL` 指向工具仓库。运行 `setup.sh --check` 检查依赖。原版使用随仓库提供的模板与质量标准；自定义频道带上自己的风格包。要复现一条已有的片子，还需要同一版工具、原工程的 `spec.py`、样式、素材及字体。记录所用提交可运行 `git -C "$SKILL" rev-parse HEAD`。
@@ -397,9 +402,15 @@ local/                      （不进仓库）本机的原话记录、真实片�
 - **换对标对象**：用 `scripts/benchmark/` 重新实测，更新 `benchmark-xiaolin.md`。
 - **记下新要求**：频道偏好写入自己的 `PROFILE.md`，试剪满意后带入下一条。原版维护者按 [ORIGINAL_WORKFLOW.md](ORIGINAL_WORKFLOW.md) 更新原版规则。
 
+</details>
+
 ### 版本与致谢
 
 - 修改历史见仓库的提交记录。新的要求整理成规则写进 `references/requirements.md`；原话和具体经过只留在本机的 `local/`。
 - 手绘线条：[rough.js](https://roughjs.com)（MIT，`scripts/vendor/`，构建时生成、固定种子）。图标（可选）：[game-icons.net](https://game-icons.net)（CC BY 3.0）、Material Symbols（Apache-2.0），按需下载、不进仓库。
 - 渲染：[HyperFrames](https://hyperframes.heygen.com)（HeyGen）。转录：[mlx-whisper](https://github.com/ml-explore/mlx-examples)（Whisper large-v3-turbo）。素材：[Mixkit](https://mixkit.co)、[Wikimedia Commons](https://commons.wikimedia.org)。字体：Noto Sans SC / Noto Serif SC（[@fontsource](https://fontsource.org)，SIL OFL）。
 - 仓库原创代码和文档采用 [MIT 许可证](LICENSE)。欢迎 fork、修改、再发布和商用，分发时保留版权和许可声明。第三方脚本、音效、字体及下载素材沿用各自许可证，见 [rough.js 声明](scripts/vendor/rough.LICENSE) 和[内置音效来源](assets/sfx/CREDITS.md)。
+
+---
+
+[Jasper Project · 全部公开项目](https://github.com/delu543/jasper-projects#readme)
