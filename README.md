@@ -1,13 +1,17 @@
-# Claude Video 剪辑
+<a id="claude-video-剪辑"></a>
+
+# <picture><img src="docs/art/cover.svg" width="100%" alt="Claude Video 剪辑"></picture>
 
 **用 Codex、Claude Code 或其他本地 AI，把口播和 Vlog 剪成竖屏短片。**
 
-[![Codex Skill](https://img.shields.io/badge/Codex-Skill-285449)](https://developers.openai.com/codex/skills/) [![Claude Code Skill](https://img.shields.io/badge/Claude_Code-Skill-F0B44C)](https://claude.com/claude-code) [![HyperFrames](https://img.shields.io/badge/render-HyperFrames-555)](https://hyperframes.heygen.com) ![1080×1920](https://img.shields.io/badge/video-1080×1920-555) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-555)
-
 [安装](#安装)　·　[剪第一条视频](#开始剪第一条)　·　[制作手册](references/README.md)　·　[常见问题](#常见问题)
 
+<details>
+<summary><strong>运行平台、工具与画幅</strong></summary>
 
----
+[![Codex Skill](https://img.shields.io/badge/Codex-Skill-285449)](https://developers.openai.com/codex/skills/) [![Claude Code Skill](https://img.shields.io/badge/Claude_Code-Skill-F0B44C)](https://claude.com/claude-code) [![HyperFrames](https://img.shields.io/badge/render-HyperFrames-555)](https://hyperframes.heygen.com) ![1080×1920](https://img.shields.io/badge/video-1080×1920-555) ![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-555)
+
+</details>
 
 `talking-head-autoedit` 提供本地转录、粗剪、人脸跟踪、字幕、信息卡、音频处理和 HyperFrames 渲染。新片默认使用**作者原版**：对标「小Lin说」，以真人讲述为主，配真实资料、近黑金色图解和人声优先的混音，输出 1080×1920 MP4。
 
